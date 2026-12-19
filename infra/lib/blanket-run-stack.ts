@@ -14,6 +14,8 @@ import * as cr from 'aws-cdk-lib/custom-resources';
 import * as events from 'aws-cdk-lib/aws-events';
 import * as targets from 'aws-cdk-lib/aws-events-targets';
 import * as amplify from 'aws-cdk-lib/aws-amplify';
+import * as cognito from 'aws-cdk-lib/aws-cognito';
+import { HttpUserPoolAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
@@ -85,54 +87,78 @@ export class BlanketRunStack extends cdk.Stack {
     const seed = new cdk.CustomResource(this, 'DemoData', { serviceToken: seeder.serviceToken });
     tables.forEach(t => seed.node.addDependency(t));
 
+    // Sign-in: volunteers create their own account (email, name, password) in the app. A pre-sign-up trigger
+    // confirms it straight away so a demo needs no email round trip. Coordinators are the "coordinators" group:
+    //   aws cognito-idp admin-add-user-to-group --user-pool-id <UserPoolId> --username <email> --group-name coordinators
+    const autoConfirm = new lambda.Function(this, 'AutoConfirm', {
+      runtime: lambda.Runtime.NODEJS_24_X,
+      handler: 'index.handler',
+      code: lambda.Code.fromInline(
+        'exports.handler = async e => { e.response.autoConfirmUser = true; e.response.autoVerifyEmail = true; return e; };'),
+      logGroup: logGroup('AutoConfirm'),
+    });
+    const users = new cognito.UserPool(this, 'Users', {
+      userPoolName: `${prefix}-users`,
+      selfSignUpEnabled: true,
+      signInAliases: { email: true },
+      standardAttributes: { fullname: { required: true, mutable: true } },
+      passwordPolicy: { minLength: 8, requireLowercase: false, requireUppercase: false, requireDigits: false, requireSymbols: false },
+      accountRecovery: cognito.AccountRecovery.NONE,
+      lambdaTriggers: { preSignUp: autoConfirm },
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+    });
+    const webClient = users.addClient('WebClient', {
+      authFlows: { userPassword: true },
+      generateSecret: false,
+      preventUserExistenceErrors: true,
+      idTokenValidity: cdk.Duration.hours(1),
+      refreshTokenValidity: cdk.Duration.days(30),
+    });
+    new cognito.CfnUserPoolGroup(this, 'Coordinators', {
+      userPoolId: users.userPoolId, groupName: 'coordinators', description: 'May log donations, change needs and run the demo tools',
+    });
+
     const api = new apigw.HttpApi(this, 'Api', {
       description: 'Blanket Run API',
       createDefaultStage: false,
       corsPreflight: {
         allowOrigins: ['*'],
         allowMethods: [apigw.CorsHttpMethod.GET, apigw.CorsHttpMethod.POST, apigw.CorsHttpMethod.PUT],
-        allowHeaders: ['content-type'],
+        allowHeaders: ['content-type', 'authorization'],
       },
     });
-    // A public demo endpoint with no sign-in: cap the request rate so a stray script cannot run up a bill.
-    // Open screens poll GET /api/rev every 2 seconds; the burst of 200 still lets the 50-claim race through at once.
+    // Cap the request rate so a stray script cannot run up a bill. Open screens poll GET /api/rev every
+    // 2 seconds; the conflict demo's 50 claims run inside one request.
     const stage = api.addStage('DefaultStage', {
       stageName: '$default',
       autoDeploy: true,
       throttle: { rateLimit: 50, burstLimit: 200 },
     });
 
-    const routes: [string, apigw.HttpMethod, string, string, string[]][] = [
-      ['ListBundles', apigw.HttpMethod.GET, '/bundles', 'list', READ],
-      ['GetState', apigw.HttpMethod.GET, '/state', 'state', READ],
-      ['ClaimBundle', apigw.HttpMethod.POST, '/bundles/{id}/claim', 'claim', WRITE],
-      ['ReleaseRun', apigw.HttpMethod.POST, '/runs/{id}/release', 'release', WRITE],
-    ];
-    for (const [name, method, routePath, handler, actions] of routes) {
-      api.addRoutes({
-        path: routePath,
-        methods: [method],
-        integration: new HttpLambdaIntegration(`${name}Integration`, fn(name, handler, actions)),
-      });
-    }
-
-    // The whole app API (core.js): every route the front end uses, coordinator actions included.
+    // The whole app API (core.js), one function. Reading the state is open to everyone; every other route
+    // needs a valid Cognito token, and core.js checks the coordinators group for coordinator routes.
     const app = fn('AppApi', 'router', APP);
+    const appIntegration = new HttpLambdaIntegration('AppApiIntegration', app);
+    const signedIn = new HttpUserPoolAuthorizer('SignedIn', users, { userPoolClients: [webClient] });
+    for (const open of ['/api/state', '/api/rev'])
+      api.addRoutes({ path: open, methods: [apigw.HttpMethod.GET], integration: appIntegration });
     api.addRoutes({
       path: '/api/{proxy+}',
       methods: [apigw.HttpMethod.GET, apigw.HttpMethod.POST, apigw.HttpMethod.PUT],
-      integration: new HttpLambdaIntegration('AppApiIntegration', app),
+      integration: appIntegration,
+      authorizer: signedIn,
     });
 
-    // Tonight's low from Open-Meteo every 30 minutes, kept in the meta table for every screen.
-    const tick = fn('WeatherCheck', 'tick', WRITE);
-    new events.Rule(this, 'WeatherSchedule', {
-      schedule: events.Schedule.rate(cdk.Duration.minutes(30)),
+    // Every 5 minutes: release claims that ran out of time, and read tonight's low from Open-Meteo when the
+    // last reading is 30 minutes old. Both are kept in the tables, for every screen.
+    const tick = fn('Tick', 'tick', WRITE);
+    new events.Rule(this, 'TickSchedule', {
+      schedule: events.Schedule.rate(cdk.Duration.minutes(5)),
       targets: [new targets.LambdaFunction(tick)],
     });
 
     // The front end on Amplify Hosting (https). infra/deploy-frontend.mjs uploads public/ to the main branch,
-    // with config.js pointing the page at this API.
+    // with config.js pointing the page at this API and the sign-in.
     const web = new amplify.CfnApp(this, 'Web', {
       name: `${prefix}-web`,
       platform: 'WEB',
@@ -143,6 +169,33 @@ export class BlanketRunStack extends cdk.Stack {
     new cdk.CfnOutput(this, 'WebUrl', { value: `https://${branch.branchName}.${web.attrDefaultDomain}`, description: 'The app on Amplify Hosting' });
     new cdk.CfnOutput(this, 'AmplifyAppId', { value: web.attrAppId, description: 'Used by deploy-frontend.mjs' });
     new cdk.CfnOutput(this, 'ApiUrl', { value: stage.url, description: 'Base URL of the API' });
+    new cdk.CfnOutput(this, 'UserPoolId', { value: users.userPoolId, description: 'Cognito user pool (add coordinators here)' });
+    new cdk.CfnOutput(this, 'UserPoolClientId', { value: webClient.userPoolClientId, description: 'Used by the page to sign in' });
+    // Deploy on push: GitHub Actions in this repository signs in to AWS with OpenID Connect (no stored keys) and
+    // may only use CDK's own deploy roles and publish to this Amplify app. Off unless -c githubRepo=owner/name.
+    const repo = this.node.tryGetContext('githubRepo') || process.env.GITHUB_REPO;
+    if (repo) {
+      const github = new iam.OpenIdConnectProvider(this, 'GitHubOidc', {
+        url: 'https://token.actions.githubusercontent.com', clientIds: ['sts.amazonaws.com'],
+      });
+      const deployer = new iam.Role(this, 'GitHubDeploy', {
+        roleName: `${prefix}-github-deploy`,
+        maxSessionDuration: cdk.Duration.hours(1),
+        assumedBy: new iam.WebIdentityPrincipal(github.openIdConnectProviderArn, {
+          StringEquals: { 'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com' },
+          StringLike: { 'token.actions.githubusercontent.com:sub': `repo:${repo}:ref:refs/heads/main` },
+        }),
+      });
+      deployer.addToPolicy(new iam.PolicyStatement({
+        actions: ['sts:AssumeRole'], resources: [`arn:aws:iam::${this.account}:role/cdk-*`],
+      }));
+      deployer.addToPolicy(new iam.PolicyStatement({
+        actions: ['amplify:CreateDeployment', 'amplify:StartDeployment', 'amplify:GetJob'],
+        resources: [`${web.attrArn}/*`, web.attrArn],
+      }));
+      deployer.addToPolicy(new iam.PolicyStatement({ actions: ['cloudformation:DescribeStacks'], resources: [this.stackId] }));
+      new cdk.CfnOutput(this, 'GitHubDeployRoleArn', { value: deployer.roleArn, description: 'AWS_DEPLOY_ROLE for .github/workflows/deploy.yml' });
+    }
     new cdk.CfnOutput(this, 'TablePrefix', { value: prefix, description: 'TABLE_PREFIX for the local app' });
     new cdk.CfnOutput(this, 'Region', { value: this.region, description: 'AWS_REGION for the local app' });
   }

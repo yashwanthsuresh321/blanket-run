@@ -86,41 +86,81 @@ async function state() {
   return snap;
 }
 
+// ---------- conflict demo ----------
+// Volunteers all press Claim on the same bundle at the same moment, inside one request so the demo does not
+// depend on the browser's connection limit. The conditional write decides; then the tables are checked for
+// exactly one winner and one run, and the winner's claim is returned so the bundle is free again.
+async function race(bundleId, { count, names } = {}) {
+  const list = Array.isArray(names) && names.length >= 2
+    ? names.slice(0, 10).map(n => String(n).trim().slice(0, 24)).filter(Boolean)
+    : Array.from({ length: Math.min(200, Math.max(2, parseInt(count, 10) || 50)) }, (_, i) => 'Racer ' + String(i + 1).padStart(2, '0'));
+  const t0 = Date.now();
+  const results = await Promise.all(list.map(async (name, i) => {
+    const who = { name, id: `demo:${name}:${t0}:${i}` };
+    try { const { runId } = await store.claim(bundleId, who); return { name, outcome: 'won', runId, who }; }
+    catch (e) { return { name, outcome: e.code === 'ALREADY_CLAIMED' ? 'lost' : 'error', code: e.code || 'SERVER', error: e.code ? e.message : 'Something went wrong' }; }
+  }));
+  const ms = Date.now() - t0;
+  const holders = (await store.snapshot()).runs.filter(r => r.bundleId === Number(bundleId)).length;
+  const winners = results.filter(r => r.outcome === 'won');
+  for (const w of winners) await store.release(w.runId, w.who).catch(() => {});
+  return { ms, holders, released: winners.length > 0, results: results.map(({ who, runId, ...r }) => r) };
+}
+
+// ---------- every few minutes (EventBridge on AWS, a timer locally) ----------
+// Release claims that ran out of time, and read the forecast when the last reading is 30 minutes old.
+async function tick() {
+  const expired = await store.expireRuns();
+  if (expired) await store.recheck();
+  const w = await store.getWeather();
+  if (process.env.WEATHER !== 'off' && (!w.checkedAt || Date.now() - Date.parse(w.checkedAt) > 29 * 60000)) await checkWeather();
+  return { expired };
+}
+
 // ---------- routes ----------
-// Each change: do it, re-check active runs (an alert when a shelter no longer needs what is on the way),
-// answer. The change counter moves with every activity note, which tells every screen to reload.
-const change = fn => async (p, b) => { const out = await fn(p, b); await store.recheck(); return out; };
+// Who may call a route: 'any' (reading), 'volunteer' (signed in) or 'coordinator' (in the coordinators group).
+// Each change: do it, re-check active runs (an alert when a shelter no longer needs what is on the way,
+// claims that ran out of time), answer. The change counter moves with every activity note, which tells every
+// screen to reload.
+const change = fn => async (...a) => { const out = await fn(...a); await store.recheck(); return out; };
 const ROUTES = [
-  ['GET', '/state', () => state()],
-  ['GET', '/rev', async () => ({ rev: await store.rev() })],
-  // Coordinator: log a donation bundle at a collection point
-  ['POST', '/bundles', change((_, b) => store.addBundle(b))],
+  ['GET', '/state', 'any', () => state()],
+  ['GET', '/rev', 'any', async () => ({ rev: await store.rev() })],
   // Volunteer: claim a bundle. Only one caller can flip it from AVAILABLE to CLAIMED.
-  ['POST', '/bundles/:id/claim', change((p, b) => store.claim(p.id, b.volunteer))],
+  ['POST', '/bundles/:id/claim', 'volunteer', change((p, b, u) => store.claim(p.id, u))],
   // Volunteer: finish, change course, or give back their own run
-  ['POST', '/runs/:id/deliver', change((p, b) => store.deliver(p.id, b.volunteer, { confirm: b.confirm === true }))],
-  ['POST', '/runs/:id/reroute', change((p, b) => store.reroute(p.id, b.volunteer))],
-  ['POST', '/runs/:id/release', change((p, b) => store.release(p.id, b.volunteer))],
-  // Coordinator: change what a shelter needs, or add a shelter
-  ['PUT', '/shelters/:id/needs', change((p, b) => store.setNeed(p.id, b.type, b.qty))],
-  ['POST', '/shelters', change((_, b) => store.addShelter(b))],
+  ['POST', '/runs/:id/deliver', 'volunteer', change((p, b, u) => store.deliver(p.id, u, { confirm: b.confirm === true }))],
+  ['POST', '/runs/:id/reroute', 'volunteer', change((p, b, u) => store.reroute(p.id, u))],
+  ['POST', '/runs/:id/release', 'volunteer', change((p, b, u) => store.release(p.id, u))],
+  // Coordinator: log a donation, change what a shelter needs, add a shelter
+  ['POST', '/bundles', 'coordinator', change((_, b, u) => store.addBundle(b, u))],
+  ['PUT', '/shelters/:id/needs', 'coordinator', change((p, b, u) => store.setNeed(p.id, b.type, b.qty, u))],
+  ['POST', '/shelters', 'coordinator', change((_, b, u) => store.addShelter(b, u))],
+  // Coordinator: the full history, newest first (?before=<id>&limit=<n> for older pages)
+  ['GET', '/audit', 'coordinator', (_, b, u, q) => store.audit(q)],
   // Coordinator: refresh the forecast now, or simulate a night's low for a demo (lowC: null stops it)
-  ['POST', '/weather/check', () => checkWeather()],
-  ['POST', '/weather/simulate', (_, b) => simulate(b.lowC)],
-  ['POST', '/reset', () => store.reset()],
-].map(([method, pattern, fn]) => {
+  ['POST', '/weather/check', 'coordinator', () => checkWeather()],
+  ['POST', '/weather/simulate', 'coordinator', (_, b) => simulate(b.lowC)],
+  // Coordinator, demo: many (or two named) volunteers claim one bundle at once
+  ['POST', '/demo/race', 'coordinator', change((_, b) => race(b.bundleId, b))],
+  ['POST', '/reset', 'coordinator', (_, b, u) => store.reset(u)],
+].map(([method, pattern, who, fn]) => {
   const names = [];
   const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; }) + '/?$');
-  return { method, re, names, fn };
+  return { method, re, names, who, fn };
 });
 
 // path is everything after /api, for example "/bundles/3/claim".
-async function dispatch(method, path, body = {}) {
+// user: { name, id, coordinator } from the sign-in token, or null when nobody is signed in.
+async function dispatch(method, path, body = {}, user = null, query = {}) {
   const route = ROUTES.find(r => r.method === method && r.re.test(path));
   if (!route) return { status: 404, body: { code: 'NOT_FOUND', error: 'No such endpoint.' } };
+  if (route.who !== 'any' && !(user && user.name)) return { status: 401, body: { code: 'SIGN_IN', error: 'Sign in first.' } };
+  if (route.who === 'coordinator' && !user.coordinator)
+    return { status: 403, body: { code: 'COORDINATORS_ONLY', error: 'Only coordinators can do this.' } };
   const m = path.match(route.re), params = Object.fromEntries(route.names.map((n, i) => [n, decodeURIComponent(m[i + 1])]));
   try {
-    const out = await route.fn(params, body && typeof body === 'object' ? body : {});
+    const out = await route.fn(params, body && typeof body === 'object' ? body : {}, user, query || {});
     return { status: 200, body: out === undefined ? { ok: true } : out };
   } catch (e) {
     // store.js throws AppError {code, status, message} on purpose. (Checked by shape: bundled code drops class names.)
@@ -131,4 +171,4 @@ async function dispatch(method, path, body = {}) {
   }
 }
 
-module.exports = { dispatch, state, checkWeather };
+module.exports = { dispatch, state, checkWeather, tick };

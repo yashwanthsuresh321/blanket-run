@@ -163,6 +163,58 @@ const deleteTables = () => Promise.allSettled(Object.keys(TABLES).map(t => ddb.s
     assert.strictEqual((await call('POST', '/weather/simulate', { lowC: '' })).status, 400);
     console.log('ok  stopping the simulation clears cold-night flags');
 
+    // 12. Claims expire: a claim not delivered in time goes back to the pool, and the volunteer may claim again.
+    assert.strictEqual((await call('POST', '/bundles/3/claim', { volunteer: 'Slow' })).status, 200);
+    s = await state();
+    const slow = s.runs.find(r => r.volunteer === 'Slow');
+    assert(slow.expiresAt && Date.parse(slow.expiresAt) > Date.now(), 'a claim carries its deadline');
+    assert.strictEqual(await store.expireRuns(Date.now()), 0, 'nothing expires early');
+    assert.strictEqual(await store.expireRuns(Date.now() + 2 * 3600e3), 1);
+    s = await state();
+    assert(!s.runs.some(r => r.volunteer === 'Slow'));
+    assert.strictEqual(s.bundles.find(b => b.id === 3).status, 'AVAILABLE');
+    assert.strictEqual((await call('POST', `/runs/${slow.id}/deliver`, { volunteer: 'Slow' })).status, 404, 'an expired run cannot be delivered');
+    assert.strictEqual((await call('POST', '/bundles/3/claim', { volunteer: 'Slow' })).status, 200, 'the lock went with it');
+    await call('POST', `/runs/${(await state()).runs.find(r => r.volunteer === 'Slow').id}/release`, { volunteer: 'Slow' });
+    console.log('ok  an expired claim goes back to the pool and frees the volunteer');
+
+    // 13. Audit trail: who did what, newest first, with the bundle, run and shelter; paged.
+    const hist = (await call('GET', '/audit?limit=200')).body.items;
+    const expiry = hist.find(a => a.action === 'expire');
+    assert(expiry && expiry.actor === 'Slow' && expiry.bundleId === 3 && expiry.runId === slow.id);
+    const edit = hist.find(a => a.action === 'set-need' && a.shelterId === 2 && a.to === 4);
+    assert(edit && edit.from === 12, 'a need change records before and after');
+    assert(hist.some(a => a.action === 'deliver-confirmed' && a.actor === 'Ravi'));
+    assert(hist.every((a, i) => !i || hist[i - 1].id > a.id), 'newest first');
+    const page2 = (await call('GET', `/audit?before=${hist[1].id}&limit=1`)).body.items;
+    assert.strictEqual(page2[0].id, hist[2].id);
+    console.log('ok  audit trail records actor, action and items, newest first');
+
+    // 14. Conflict demo: two named volunteers claim one bundle at once; one wins, the claim is returned after.
+    const duel = (await call('POST', '/demo/race', { bundleId: 3, names: ['Asha', 'Ben'] })).body;
+    assert.strictEqual(duel.results.filter(r => r.outcome === 'won').length, 1);
+    assert.strictEqual(duel.results.filter(r => r.outcome === 'lost').length, 1);
+    assert.strictEqual(duel.holders, 1);
+    assert.strictEqual((await state()).bundles.find(b => b.id === 3).status, 'AVAILABLE', 'the winner returned it');
+    console.log('ok  conflict demo: one of two simultaneous claims wins');
+
+    // 15. Roles: reading is open, volunteer routes need a signed-in user, coordinator routes need the group.
+    const core = require('./core');
+    const vol = { name: 'Vee', id: 'sub-vee', coordinator: false };
+    assert.strictEqual((await core.dispatch('GET', '/rev', {}, null)).status, 200);
+    assert.strictEqual((await core.dispatch('POST', '/bundles/1/claim', {}, null)).status, 401);
+    assert.strictEqual((await core.dispatch('PUT', '/shelters/1/needs', { type: 'jackets', qty: 1 }, vol)).status, 403);
+    assert.strictEqual((await core.dispatch('GET', '/audit', {}, vol)).status, 403);
+    const own = await core.dispatch('POST', '/bundles/3/claim', { volunteer: 'Someone Else' }, vol);
+    assert.strictEqual(own.status, 200);
+    s = await state();
+    const vee = s.runs.find(r => r.volunteerId === 'sub-vee');
+    assert.strictEqual(vee.volunteer, 'Vee', 'the claim is the signed-in user, not the name in the body');
+    assert.strictEqual((await core.dispatch('POST', `/runs/${vee.id}/release`, {}, { name: 'Vee', id: 'sub-other' })).status, 403,
+      'same name, different account: not yours');
+    assert.strictEqual((await core.dispatch('POST', `/runs/${vee.id}/release`, {}, vol)).status, 200);
+    console.log('ok  roles: open reads, signed-in volunteers, coordinator-only actions; runs belong to accounts');
+
     console.log('\nAll backend tests passed');
   } finally {
     if (srv) srv.close();

@@ -3,6 +3,9 @@
 // The key line is still one conditional write: a claim flips a bundle from AVAILABLE to CLAIMED with
 // ConditionExpression "status = AVAILABLE", so only one caller can win. The claim runs as one transaction
 // with two more writes: the volunteer's lock item (at most one active run each) and the run itself.
+//
+// "Who" is a person: { name, id }. On AWS the id is the volunteer's Cognito user (sub), so a claim belongs to a
+// signed-in account; locally (npm start, tests) it is just the typed name, as before.
 const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
 const { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand, ScanCommand, QueryCommand,
   TransactWriteCommand, BatchWriteCommand } = require('@aws-sdk/lib-dynamodb');
@@ -10,6 +13,8 @@ const { unmarshall } = require('@aws-sdk/util-dynamodb');
 const { TABLES, tableName } = require('./tables');
 
 const TYPES = ['blankets', 'jackets'];
+// A claimed bundle goes back to the pool if it is not delivered within this many minutes.
+const CLAIM_MINUTES = () => Number(process.env.CLAIM_MINUTES || 45);
 const region = () => process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION || 'ap-south-1';
 let client;
 const db = () => client ??= DynamoDBDocumentClient.from(new DynamoDBClient({ region: region() }),
@@ -29,6 +34,12 @@ const now = () => new Date().toISOString();
 const pause = ms => new Promise(r => setTimeout(r, ms));
 const cleanName = v => String(v || '').trim().slice(0, 24);
 const asId = v => { const n = Number(v); return Number.isInteger(n) && n > 0 ? n : null; };
+// A person from a name (local) or { name, id } (signed in).
+const person = who => (who && typeof who === 'object')
+  ? { name: cleanName(who.name), id: who.id ? String(who.id) : null }
+  : { name: cleanName(who), id: null };
+const lockKey = p => `volunteer:${p.id || p.name}`;
+const validLatLon = (lat, lon) => Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
 
 async function get(table, Key) {
   return (await db().send(new GetCommand({ TableName: tbl(table), Key, ConsistentRead: true }))).Item;
@@ -52,17 +63,38 @@ async function nextId(table) {
   }));
   return r.Attributes.n;
 }
-// Every change writes a note, so the note also moves the revision counter that screens poll (GET /api/rev)
-// to know when to reload. No server has to hold open connections.
-async function note(kind, msg) {
+
+// ---------- activity feed and audit trail ----------
+// Every change writes one entry. msg is the sentence people read; audit holds who did what to which bundle,
+// run or shelter, for the coordinator's history (GET /api/audit). The entry also moves the revision counter
+// that screens poll (GET /api/rev) to know when to reload, so no server has to hold open connections.
+async function note(kind, msg, audit = {}) {
   const id = await nextId('activity');
-  await db().send(new PutCommand({ TableName: tbl('activity'), Item: { feed: 'all', id, ts: now(), kind, msg } }));
+  await db().send(new PutCommand({ TableName: tbl('activity'), Item: { feed: 'all', id, ts: now(), kind, msg, ...audit } }));
   await bump();
 }
 const bump = () => nextId('rev');
 async function rev() {
   const item = await get('meta', { pk: 'counter:rev' });
   return item ? item.n : 0;
+}
+const by = p => ({ actor: p.name, actorId: p.id || undefined });
+
+// The full history, newest first, a page at a time (before: the oldest id already shown).
+async function audit({ before, limit = 100 } = {}) {
+  const n = Math.min(500, Math.max(1, parseInt(limit, 10) || 100)), b = asId(before);
+  const r = await db().send(new QueryCommand({
+    TableName: tbl('activity'), ScanIndexForward: false, Limit: n, ConsistentRead: true,
+    KeyConditionExpression: b ? '#f = :all AND #id < :b' : '#f = :all',
+    ExpressionAttributeNames: { '#f': 'feed', ...(b ? { '#id': 'id' } : {}) },
+    ExpressionAttributeValues: { ':all': 'all', ...(b ? { ':b': b } : {}) },
+  }));
+  const items = (r.Items || []).map(a => ({
+    id: a.id, ts: a.ts, kind: a.kind, action: a.action || null, actor: a.actor || null, actorId: a.actorId || null,
+    bundleId: a.bundleId ?? null, runId: a.runId ?? null, shelterId: a.shelterId ?? null,
+    from: a.from ?? null, to: a.to ?? null, msg: a.msg,
+  }));
+  return { items, more: !!r.LastEvaluatedKey };
 }
 
 // The weather reading lives in the meta table, so every Lambda (and the local server) sees the same one.
@@ -73,6 +105,13 @@ async function getWeather() {
 async function saveWeather(w) {
   await db().send(new PutCommand({ TableName: tbl('meta'), Item: { pk: 'weather', w } }));
 }
+
+// Where each collection point is, by name, so a later donation at the same place lands on the same spot.
+async function placeOf(point) {
+  const item = await get('meta', { pk: `point:${point}` });
+  return item ? { lat: item.lat, lon: item.lon } : null;
+}
+const savePlace = (point, lat, lon) => db().send(new PutCommand({ TableName: tbl('meta'), Item: { pk: `point:${point}`, lat, lon } }));
 
 // Transactions on the same item at the same moment can be cancelled with TransactionConflict;
 // those are retried. Condition failures are real answers and are passed to the caller.
@@ -107,6 +146,7 @@ async function loadWorld() {
   for (const r of runs) { const b = byId.get(r.bundleId) || {}; Object.assign(r, { type: b.type, qty: b.qty, point: b.point }); }
   return { shelters, runs, bundles };
 }
+// Each need has a version, v, that only a coordinator's edit moves. A run remembers the version it was routed
 // with (needV), so at delivery we can tell whether the shelter's need was changed while the volunteer was on the road.
 const ver = (shelter, type) => shelter.needs[type].v ?? 0;
 const shelterName = (world, id) => (world.shelters.find(s => s.id === id) || {}).name;
@@ -146,6 +186,7 @@ function recheck() {
   return next;
 }
 async function doRecheck() {
+  await expireRuns();              // expired runs are released first, so the read below no longer has them
   const world = await loadWorld();
   const used = {}; // shelter|type -> qty already counted by earlier runs
   for (const r of world.runs) {
@@ -165,13 +206,35 @@ async function doRecheck() {
         const alt = suggest(world, r.type, r.shelterId, r.id);
         r.alert = { from: shelterName(world, r.shelterId), alt: alt ? alt.id : null };
         await updateRun(r.id, 'SET #al = :al', { '#al': 'alert' }, { ':al': r.alert });
-        await note('alert', `${r.volunteer} alerted: ${r.alert.from} no longer needs ${r.type}`);
+        await note('alert', `${r.volunteer} alerted: ${r.alert.from} no longer needs ${r.type}`,
+          { action: 'alert', actor: r.volunteer, actorId: r.volunteerId, runId: r.id, bundleId: r.bundleId, shelterId: r.shelterId });
       }
     } else if (r.alert) {
       await updateRun(r.id, 'REMOVE #al', { '#al': 'alert' });
       r.alert = undefined;
     }
   }
+}
+
+// ---------- claims that expire ----------
+// A claim not delivered in time is released: the run ends as EXPIRED, the bundle goes back to the pool and the
+// volunteer's lock is removed, in one transaction that only goes through while the run is still active.
+// Runs on every change (recheck) and every few minutes on a schedule. at: a time in ms, for tests.
+async function expireRuns(at = Date.now()) {
+  const due = (await scanAll('runs', {
+    FilterExpression: '#s = :a AND expiresAt < :t', ExpressionAttributeNames: { '#s': 'status' },
+    ExpressionAttributeValues: { ':a': 'ACTIVE', ':t': new Date(at).toISOString() },
+  }));
+  let n = 0;
+  for (const run of due) {
+    try {
+      await transact([endRun(run, 'EXPIRED'), backToPool(run), unlock(run)]);
+    } catch (e) { if (failedAt(e, 0)) continue; throw e; }   // delivered or returned in the meantime
+    n++;
+    await note('alert', `${run.volunteer}'s claim on bundle #${run.bundleId} expired after ${run.minutes || CLAIM_MINUTES()} minutes. It is back in the pool.`,
+      { action: 'expire', actor: run.volunteer, actorId: run.volunteerId, runId: run.id, bundleId: run.bundleId, shelterId: run.shelterId });
+  }
+  return n;
 }
 
 // The state every screen renders. Field names match what public/index.html has always read.
@@ -181,53 +244,61 @@ async function snapshot() {
     ExpressionAttributeValues: { ':all': 'all' }, ScanIndexForward: false, Limit: 25, ConsistentRead: true,
   }))]);
   const delivered = world.bundles.filter(b => b.status === 'DELIVERED');
+  const loc = o => (validLatLon(o.lat, o.lon) ? { lat: o.lat, lon: o.lon } : { lat: null, lon: null });
   return {
     bundles: world.bundles.filter(b => b.status !== 'DELIVERED').sort((a, b) => a.id - b.id)
-      .map(b => ({ id: b.id, point: b.point, type: b.type, qty: b.qty, status: b.status, claimed_by: b.claimedBy ?? null })),
+      .map(b => ({ id: b.id, point: b.point, type: b.type, qty: b.qty, status: b.status,
+        claimed_by: b.claimedBy ?? null, claimedById: b.claimedById ?? null, ...loc(b) })),
     delivered: { q: delivered.reduce((n, b) => n + b.qty, 0), n: delivered.length },
     shelters: world.shelters.map(s => ({
-      id: s.id, name: s.name, urgent: !!s.urgent,
+      id: s.id, name: s.name, urgent: !!s.urgent, ...loc(s),
       needs: Object.fromEntries(TYPES.map(t => [t, {
         qty: s.needs[t].qty, original: s.needs[t].original, v: s.needs[t].v ?? 0,
         onTheWay: world.runs.filter(r => r.shelterId === s.id && r.type === t).reduce((n, r) => n + r.qty, 0),
       }])),
     })),
     runs: world.runs.map(r => ({
-      id: r.id, bundleId: r.bundleId, volunteer: r.volunteer, shelterId: r.shelterId ?? null,
+      id: r.id, bundleId: r.bundleId, volunteer: r.volunteer, volunteerId: r.volunteerId ?? null, shelterId: r.shelterId ?? null,
       shelterName: r.shelterId != null ? shelterName(world, r.shelterId) : null, type: r.type, qty: r.qty, point: r.point,
+      createdAt: r.createdAt, expiresAt: r.expiresAt ?? null,
       alert: r.alert ? { ...r.alert, altName: r.alert.alt ? shelterName(world, r.alert.alt) : null } : null,
     })),
     activity: (feed.Items || []).map(a => ({ id: a.id, ts: a.ts.slice(0, 19).replace('T', ' '), kind: a.kind, msg: a.msg })),
+    claimMinutes: CLAIM_MINUTES(),
   };
 }
 const shelters = async () => (await scanAll('shelters')).sort((a, b) => a.id - b.id);
 
 // ---------- volunteer actions ----------
-async function claim(bundleId, volunteer) {
-  const v = cleanName(volunteer), id = asId(bundleId);
+async function claim(bundleId, who) {
+  const p = person(who), v = p.name, id = asId(bundleId);
   if (!v) fail('BAD_INPUT', 400, 'Enter your name first.');
   if (!id) fail('NOT_FOUND', 404, 'That bundle no longer exists.');
   const runId = await nextId('runs');
+  const minutes = CLAIM_MINUTES(), expiresAt = new Date(Date.now() + minutes * 60000).toISOString();
   const tooLate = async old => {
     if (!old || !old.status) fail('NOT_FOUND', 404, 'That bundle no longer exists.');
-    await note('reject', `${v} tried to claim #${id} but it was already ${old.status.toLowerCase()}${old.claimedBy ? ' by ' + old.claimedBy : ''}`);
+    await note('reject', `${v} tried to claim #${id} but it was already ${old.status.toLowerCase()}${old.claimedBy ? ' by ' + old.claimedBy : ''}`,
+      { action: 'claim-rejected', ...by(p), bundleId: id });
     fail('ALREADY_CLAIMED', 409, `Too late. ${old.claimedBy || 'Someone'} claimed it first.`, { broadcast: true });
   };
   try {
     // The lock comes first so "finish your current run" wins over "too late", as it always has.
     await transact([
       { Put: {
-        TableName: tbl('meta'), Item: { pk: `volunteer:${v}`, runId },
+        TableName: tbl('meta'), Item: { pk: lockKey(p), runId },
         ConditionExpression: 'attribute_not_exists(#pk)', ExpressionAttributeNames: { '#pk': 'pk' },
       } },
       { Update: {
         TableName: tbl('bundles'), Key: { id },
-        UpdateExpression: 'SET #s = :claimed, claimedBy = :v', ConditionExpression: '#s = :available',
+        UpdateExpression: 'SET #s = :claimed, claimedBy = :v, claimedById = :vid', ConditionExpression: '#s = :available',
         ExpressionAttributeNames: { '#s': 'status' },
-        ExpressionAttributeValues: { ':claimed': 'CLAIMED', ':available': 'AVAILABLE', ':v': v },
+        ExpressionAttributeValues: { ':claimed': 'CLAIMED', ':available': 'AVAILABLE', ':v': v, ':vid': p.id },
         ReturnValuesOnConditionCheckFailure: 'ALL_OLD',
       } },
-      { Put: { TableName: tbl('runs'), Item: { id: runId, bundleId: id, volunteer: v, status: 'ACTIVE', createdAt: now() } } },
+      { Put: { TableName: tbl('runs'), Item: {
+        id: runId, bundleId: id, volunteer: v, volunteerId: p.id ?? undefined, status: 'ACTIVE', createdAt: now(), expiresAt, minutes,
+      } } },
     ]);
   } catch (e) {
     if (failedAt(e, 0)) fail('HAS_ACTIVE_RUN', 409, 'Finish your current run before taking another.');
@@ -244,27 +315,33 @@ async function claim(bundleId, volunteer) {
   const bundle = world.bundles.find(b => b.id === id);
   const dest = suggest(world, bundle.type, 0, runId);
   if (dest) await updateRun(runId, 'SET #sh = :sh, needV = :nv', { '#sh': 'shelterId' }, { ':sh': dest.id, ':nv': ver(dest, bundle.type) });
-  await note('ok', `${v} claimed #${id} (${bundle.qty} ${bundle.type}) → ${dest ? dest.name : 'no shelter needs this yet'}`);
-  return { runId };
+  await note('ok', `${v} claimed #${id} (${bundle.qty} ${bundle.type}) → ${dest ? dest.name : 'no shelter needs this yet'}`,
+    { action: 'claim', ...by(p), bundleId: id, runId, shelterId: dest ? dest.id : undefined });
+  return { runId, expiresAt };
 }
 
-async function ownRun(runId, volunteer) {
-  const id = asId(runId);
+async function ownRun(runId, who) {
+  const p = person(who), id = asId(runId);
   const run = id && await get('runs', { id });
   if (!run || run.status !== 'ACTIVE') fail('NOT_FOUND', 404, 'That run is not active.');
-  if (run.volunteer !== cleanName(volunteer)) fail('FORBIDDEN', 403, 'This run belongs to another volunteer.');
+  const mine = run.volunteerId ? run.volunteerId === p.id : run.volunteer === p.name;
+  if (!mine) fail('FORBIDDEN', 403, 'This run belongs to another volunteer.');
   return run;
 }
 const endRun = (run, status) => ({ Update: {
   TableName: tbl('runs'), Key: { id: run.id },
-  UpdateExpression: 'SET #s = :to REMOVE #al', ConditionExpression: '#s = :active',
-  ExpressionAttributeNames: { '#s': 'status', '#al': 'alert' }, ExpressionAttributeValues: { ':to': status, ':active': 'ACTIVE' },
+  UpdateExpression: 'SET #s = :to, endedAt = :at REMOVE #al', ConditionExpression: '#s = :active',
+  ExpressionAttributeNames: { '#s': 'status', '#al': 'alert' }, ExpressionAttributeValues: { ':to': status, ':active': 'ACTIVE', ':at': now() },
 } });
-const unlock = run => ({ Delete: { TableName: tbl('meta'), Key: { pk: `volunteer:${run.volunteer}` } } });
+const backToPool = run => ({ Update: {
+  TableName: tbl('bundles'), Key: { id: run.bundleId }, UpdateExpression: 'SET #s = :a REMOVE claimedBy, claimedById',
+  ExpressionAttributeNames: { '#s': 'status' }, ExpressionAttributeValues: { ':a': 'AVAILABLE' },
+} });
+const unlock = run => ({ Delete: { TableName: tbl('meta'), Key: { pk: lockKey({ id: run.volunteerId, name: run.volunteer }) } } });
 
 // confirm: the volunteer has seen that the need shrank and is delivering anyway (they are already there).
-async function deliver(runId, volunteer, { confirm = false } = {}) {
-  const run = await ownRun(runId, volunteer);
+async function deliver(runId, who, { confirm = false } = {}) {
+  const run = await ownRun(runId, who);
   if (run.shelterId == null) fail('NO_DEST', 409, 'No shelter needs this yet. Return it to the pool or wait.');
   const bundle = await get('bundles', { id: run.bundleId });
   for (let attempt = 1; ; attempt++) {
@@ -298,7 +375,8 @@ async function deliver(runId, volunteer, { confirm = false } = {}) {
         unlock(run),
       ]);
       const extra = bundle.qty - had > 0 ? ` (${bundle.qty - had} more than it needed)` : '';
-      await note('ok', `${run.volunteer} delivered ${bundle.qty} ${bundle.type} to ${shelter.name}${extra}`);
+      await note('ok', `${run.volunteer} delivered ${bundle.qty} ${bundle.type} to ${shelter.name}${extra}`,
+        { action: confirm ? 'deliver-confirmed' : 'deliver', actor: run.volunteer, actorId: run.volunteerId, bundleId: bundle.id, runId: run.id, shelterId: shelter.id, from: had, to: Math.max(0, had - bundle.qty) });
       return;
     } catch (e) {
       if (failedAt(e, 2)) fail('NOT_FOUND', 404, 'That run is not active.');
@@ -308,45 +386,44 @@ async function deliver(runId, volunteer, { confirm = false } = {}) {
   }
 }
 
-async function reroute(runId, volunteer) {
-  const run = await ownRun(runId, volunteer);
+async function reroute(runId, who) {
+  const run = await ownRun(runId, who);
   const world = await loadWorld();
   const type = (world.bundles.find(b => b.id === run.bundleId) || {}).type;
   const alt = suggest(world, type, run.shelterId ?? 0, run.id);
   if (!alt) fail('NO_ALT', 409, 'No other shelter needs this right now.');
   await updateRun(run.id, 'SET #sh = :sh, needV = :nv REMOVE #al', { '#sh': 'shelterId', '#al': 'alert' }, { ':sh': alt.id, ':nv': ver(alt, type) });
-  await note('info', `${run.volunteer} re-routed to ${alt.name}`);
+  await note('info', `${run.volunteer} re-routed to ${alt.name}`,
+    { action: 'reroute', actor: run.volunteer, actorId: run.volunteerId, bundleId: run.bundleId, runId: run.id, shelterId: alt.id, from: run.shelterId ?? undefined, to: alt.id });
 }
 
-async function release(runId, volunteer) {
-  const run = await ownRun(runId, volunteer);
+async function release(runId, who) {
+  const run = await ownRun(runId, who);
   try {
-    await transact([
-      endRun(run, 'CANCELLED'),
-      { Update: {
-        TableName: tbl('bundles'), Key: { id: run.bundleId }, UpdateExpression: 'SET #s = :a REMOVE claimedBy',
-        ExpressionAttributeNames: { '#s': 'status' }, ExpressionAttributeValues: { ':a': 'AVAILABLE' },
-      } },
-      unlock(run),
-    ]);
+    await transact([endRun(run, 'CANCELLED'), backToPool(run), unlock(run)]);
   } catch (e) {
     if (failedAt(e, 0)) fail('NOT_FOUND', 404, 'That run is not active.');
     throw e;
   }
-  await note('info', `${run.volunteer} returned bundle #${run.bundleId} to the pool`);
+  await note('info', `${run.volunteer} returned bundle #${run.bundleId} to the pool`,
+    { action: 'release', actor: run.volunteer, actorId: run.volunteerId, bundleId: run.bundleId, runId: run.id });
 }
 
 // ---------- coordinator actions ----------
-async function addBundle({ point, type, qty }) {
+// who: the coordinator, for the audit trail.
+async function addBundle({ point, type, qty, lat, lon }, who) {
   const place = String(point || '').trim().slice(0, 40), n = parseInt(qty, 10);
   if (!place || !TYPES.includes(type) || !(n > 0 && n <= 500)) fail('BAD_INPUT', 400, 'Give a place, a type and a quantity from 1 to 500.');
+  // A location given with the donation (the coordinator's own position) marks the place; otherwise a known place keeps its spot.
+  let at = validLatLon(Number(lat), Number(lon)) && lat !== null && lat !== '' ? { lat: Number(lat), lon: Number(lon) } : null;
+  if (at) await savePlace(place, at.lat, at.lon); else at = await placeOf(place);
   const id = await nextId('bundles');
-  await db().send(new PutCommand({ TableName: tbl('bundles'), Item: { id, point: place, type, qty: n, status: 'AVAILABLE', createdAt: now() } }));
-  await note('info', `New bundle #${id}: ${n} ${type} at ${place}`);
+  await db().send(new PutCommand({ TableName: tbl('bundles'), Item: { id, point: place, type, qty: n, status: 'AVAILABLE', createdAt: now(), ...(at || {}) } }));
+  await note('info', `New bundle #${id}: ${n} ${type} at ${place}`, { action: 'add-bundle', ...by(person(who)), bundleId: id, to: n });
   return { id };
 }
 
-async function setNeed(shelterId, type, qty) {
+async function setNeed(shelterId, type, qty, who) {
   const n = parseInt(qty, 10), id = asId(shelterId);
   if (!TYPES.includes(type) || !(n >= 0 && n <= 1000)) fail('BAD_INPUT', 400, 'Pick a type and a quantity of 0 or more.');
   const s = id && await get('shelters', { id });
@@ -358,44 +435,53 @@ async function setNeed(shelterId, type, qty) {
     ExpressionAttributeNames: { '#n': 'needs', '#t': type, '#q': 'qty', '#o': 'original', '#v': 'v' },
     ExpressionAttributeValues: { ':q': n, ':o': Math.max(s.needs[type].original, n), ':zero': 0, ':one': 1 },
   }));
-  await note('info', `Coordinator set ${s.name} ${type} need to ${n}`);
+  await note('info', `Coordinator set ${s.name} ${type} need to ${n}`,
+    { action: 'set-need', ...by(person(who)), shelterId: id, from: s.needs[type].qty, to: n });
 }
 
-async function addShelter({ name, blankets, jackets, urgent }) {
+async function addShelter({ name, blankets, jackets, urgent, lat, lon }, who) {
   const label = String(name || '').trim().slice(0, 40);
   if (!label) fail('BAD_INPUT', 400, 'Give the shelter a name.');
   const b = Math.max(0, parseInt(blankets, 10) || 0), j = Math.max(0, parseInt(jackets, 10) || 0);
+  const at = lat !== null && lat !== '' && validLatLon(Number(lat), Number(lon)) ? { lat: Number(lat), lon: Number(lon) } : {};
   const id = await nextId('shelters');
   await db().send(new PutCommand({ TableName: tbl('shelters'), Item: {
-    id, name: label, urgent: !!urgent, needs: { blankets: { qty: b, original: b }, jackets: { qty: j, original: j } },
+    id, name: label, urgent: !!urgent, needs: { blankets: { qty: b, original: b }, jackets: { qty: j, original: j } }, ...at,
   } }));
-  await note('info', `Shelter added: ${label}`);
+  await note('info', `Shelter added: ${label}`, { action: 'add-shelter', ...by(person(who)), shelterId: id });
   return { id };
 }
 
 // ---------- demo data ----------
-const SEED_SHELTERS = [['Night Shelter', true, 20, 5], ['Rain Basera', false, 10, 12], ["Children's Home", false, 0, 10]];
+// Places around central Delhi, so the map has something to show.
+const SEED_SHELTERS = [['Night Shelter', true, 20, 5, 28.6562, 77.2410], ['Rain Basera', false, 10, 12, 28.6304, 77.2177],
+  ["Children's Home", false, 0, 10, 28.5921, 77.2290]];
+const SEED_POINTS = { 'School Gate': [28.6448, 77.2167], 'Shiv Mandir': [28.6219, 77.2386], 'Corner Kirana': [28.6129, 77.2095] };
 const SEED_BUNDLES = [['School Gate', 'blankets', 15], ['School Gate', 'jackets', 6], ['Shiv Mandir', 'blankets', 8],
   ['Shiv Mandir', 'jackets', 10], ['Corner Kirana', 'blankets', 12]];
 
 async function seed() {
   const put = (table, Item) => db().send(new PutCommand({ TableName: tbl(table), Item }));
   await Promise.all([
-    ...SEED_SHELTERS.map(([name, urgent, b, j], i) => put('shelters', {
-      id: i + 1, name, urgent, needs: { blankets: { qty: b, original: b }, jackets: { qty: j, original: j } },
+    ...SEED_SHELTERS.map(([name, urgent, b, j, lat, lon], i) => put('shelters', {
+      id: i + 1, name, urgent, lat, lon, needs: { blankets: { qty: b, original: b }, jackets: { qty: j, original: j } },
     })),
-    ...SEED_BUNDLES.map(([point, type, qty], i) => put('bundles', { id: i + 1, point, type, qty, status: 'AVAILABLE', createdAt: now() })),
+    ...SEED_BUNDLES.map(([point, type, qty], i) => put('bundles', {
+      id: i + 1, point, type, qty, status: 'AVAILABLE', createdAt: now(), lat: SEED_POINTS[point][0], lon: SEED_POINTS[point][1],
+    })),
+    ...Object.entries(SEED_POINTS).map(([p, [lat, lon]]) => savePlace(p, lat, lon)),
     put('meta', { pk: 'counter:shelters', n: SEED_SHELTERS.length }),
     put('meta', { pk: 'counter:bundles', n: SEED_BUNDLES.length }),
   ]);
-  await note('info', 'Demo data loaded');
+  await note('info', 'Demo data loaded', { action: 'seed' });
 }
 async function seedIfEmpty() {
   const r = await db().send(new ScanCommand({ TableName: tbl('shelters'), Limit: 1, ConsistentRead: true }));
   if (!(r.Items || []).length) await seed();
 }
-// Empties every table, then loads the demo data again.
-async function reset() {
+// Empties every table, then loads the demo data again. The weather reading is kept.
+async function reset(who) {
+  const weather = await get('meta', { pk: 'weather' });
   for (const [table, { partitionKey: pk, sortKey: sk }] of Object.entries(TABLES)) {
     const names = { '#p': pk.name, ...(sk ? { '#k': sk.name } : {}) };
     const keys = (await scanAll(table, { ProjectionExpression: sk ? '#p, #k' : '#p', ExpressionAttributeNames: names }))
@@ -409,11 +495,13 @@ async function reset() {
       }
     }
   }
+  if (weather) await db().send(new PutCommand({ TableName: tbl('meta'), Item: weather }));
   await seed();
+  if (who) await note('info', 'Demo data reset', { action: 'reset', ...by(person(who)) });
 }
 
 module.exports = {
-  AppError, TYPES, region, note, rev, getWeather, saveWeather, snapshot, shelters, recheck, seedIfEmpty, reset,
+  AppError, TYPES, region, note, rev, audit, getWeather, saveWeather, snapshot, shelters, recheck, expireRuns, seedIfEmpty, reset,
   claim, deliver, reroute, release, addBundle, setNeed, addShelter,
   suggest, remaining, // exported for tests of the routing rule
 };

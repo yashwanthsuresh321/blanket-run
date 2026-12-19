@@ -12,8 +12,12 @@ const PORT = process.env.PORT || 3000;
 const app = express();
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
+// Locally there is no sign-in: the name typed in the page is the volunteer, and everyone may coordinate.
+// On AWS the user comes from the Cognito token instead (infra/lambda/api.mjs).
 app.use('/api', async (req, res) => {
-  const { status, body } = await core.dispatch(req.method, req.path, req.body);
+  const name = req.body && req.body.volunteer;
+  const user = { name: name || 'Coordinator', id: null, coordinator: true };
+  const { status, body } = await core.dispatch(req.method, req.path, req.body, user, req.query);
   res.status(status).json(body);
 });
 
@@ -31,7 +35,9 @@ function explain(e) {
 async function start() {
   await store.seedIfEmpty();
   app.listen(PORT, () => console.log(`Blanket Run on http://localhost:${PORT} (DynamoDB ${tableName('*')} in ${store.region()})`));
-  if (process.env.WEATHER !== 'off') { core.checkWeather(); setInterval(core.checkWeather, 30 * 60 * 1000); }
+  // Every minute: release claims that ran out of time; read the forecast when it is 30 minutes old.
+  const tick = () => core.tick().catch(e => console.error('tick:', e.message));
+  tick(); setInterval(tick, 60 * 1000);
 }
 if (require.main === module) start().catch(e => { console.error('Blanket Run could not start:', explain(e)); process.exit(1); });
 module.exports = app;

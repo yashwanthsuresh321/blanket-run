@@ -1,0 +1,44 @@
+# Every push to main: test, deploy the AWS stack (Lambda, API Gateway, DynamoDB, Cognito), then publish public/
+# to Amplify Hosting. Signs in to AWS with GitHub's OpenID Connect token: no AWS keys are stored in GitHub.
+# The role is created by the stack itself (infra/lib/blanket-run-stack.ts, context githubRepo in infra/cdk.json).
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      AWS_REGION: ap-south-1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: |
+          npm ci
+          npm ci --prefix infra
+      - name: Unit tests
+        run: npm test --prefix infra
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::093189709549:role/blanket-run-github-deploy
+          aws-region: ap-south-1
+      - name: Deploy the stack
+        working-directory: infra
+        run: npx cdk deploy --require-approval never --outputs-file cdk-outputs.json
+      - name: Publish the page to Amplify
+        working-directory: infra
+        run: node deploy-frontend.mjs

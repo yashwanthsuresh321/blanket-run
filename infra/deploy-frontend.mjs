@@ -20,7 +20,9 @@ const walk = dir => readdirSync(dir).forEach(name => {
   files[path.relative(publicDir, full).split(path.sep).join('/')] = readFileSync(full);
 });
 walk(publicDir);
-files['config.js'] = strToU8(`window.BLANKET_API = ${JSON.stringify(apiUrl.replace(/\/$/, ''))};\n`);
+const auth = outputs.UserPoolId ? { region, userPoolId: outputs.UserPoolId, clientId: outputs.UserPoolClientId } : null;
+files['config.js'] = strToU8(`window.BLANKET_API = ${JSON.stringify(apiUrl.replace(/\/$/, ''))};\n` +
+  `window.BLANKET_AUTH = ${JSON.stringify(auth)};\n`);
 const zip = zipSync(files);
 
 const amplify = new AmplifyClient({ region });

@@ -3,5 +3,5 @@
   "watch": {
     "include": ["bin/**", "lib/**", "lambda/**"]
   },
-  "context": {}
+  "context": { "githubRepo": "yashwanthsuresh321/blanket-run" }
 }

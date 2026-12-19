@@ -11,6 +11,38 @@
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
 <script src="config.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<style>
+  /* Map, sign-in, history and the conflict demo */
+  .mapbox { height: 320px; border-top: 1px solid var(--rule); border-radius: 0 0 16px 16px; overflow: hidden; z-index: 0; }
+  .maplegend { display: flex; flex-wrap: wrap; gap: 14px; padding: 0 20px 12px; font-size: .875rem; color: var(--mute); }
+  .maplegend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+  .leaflet-popup-content { font-family: inherit; font-size: .9375rem; }
+  .authcard { display: grid; gap: 10px; max-width: 26rem; }
+  .authtabs { display: inline-flex; gap: 4px; padding: 3px; background: rgba(255,255,255,.08); border-radius: 999px; margin-bottom: 4px; }
+  .authtabs button { padding: 5px 14px; border-radius: 999px; font-weight: 600; font-size: .9375rem; color: rgba(255,255,255,.7); }
+  .authtabs button[aria-pressed="true"] { background: var(--gold); color: var(--night); }
+  .autherr { color: #FFB4A6; font-size: .9375rem; min-height: 1.25em; }
+  .acct { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 4px; background: #fff; border: 1px solid var(--line); border-radius: 999px; font-weight: 600; }
+  .acct button { font-weight: 500; font-size: .875rem; color: var(--mute); padding: 2px 8px; border-radius: 999px; }
+  .acct button:hover { background: var(--fog); color: var(--night); }
+  .rolechip { font-size: .75rem; font-weight: 600; color: var(--gold-deep); background: var(--gold-soft); padding: 1px 8px; border-radius: 999px; }
+  .deadline { display: inline-flex; align-items: center; gap: 6px; font-size: .875rem; color: rgba(255,255,255,.75); }
+  .deadline svg { width: 15px; height: 15px; }
+  .deadline.soon { color: #FFC266; }
+  .audit { width: 100%; border-collapse: collapse; font-size: .9375rem; }
+  .audit th { text-align: left; font-weight: 600; color: var(--mute); font-size: .8125rem; padding: 8px 10px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: #fff; }
+  .audit td { padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  .audit .act-tag { font-size: .75rem; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--fog); white-space: nowrap; }
+  .duel { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .duel-card { border: 1px solid var(--line); border-radius: 14px; padding: 14px; background: #fff; transition: border-color .3s, background .3s; }
+  .duel-card.won { border-color: var(--moss); background: #E3F2EA; }
+  .duel-card.lost { border-color: var(--brick); background: #FBE6E1; }
+  .duel-card b { display: block; font-size: 1.0625rem; }
+  .duel-card span { font-size: .9375rem; color: var(--mute); }
+  .locrow { display: flex; align-items: center; gap: 10px; font-size: .9375rem; color: var(--mute); }
+</style>
 <script>
 tailwind.config = { theme: { extend: {
   fontFamily: { sans: ['"Anek Latin"', '"Anek Devanagari"', 'system-ui', 'sans-serif'] },
@@ -283,6 +315,7 @@ tailwind.config = { theme: { extend: {
       <input id="name" class="namein" maxlength="24" autocomplete="given-name" placeholder="Your name">
       <i data-lucide="pencil" class="w-3.5 h-3.5 text-mute"></i>
     </label>
+    <div id="acctBox" class="acct sm:ml-auto" style="display:none"></div>
   </div>
 </header>
 
@@ -318,6 +351,9 @@ tailwind.config = { theme: { extend: {
           <button type="button" data-act="bump" data-for="dQty" data-step="1" aria-label="One more"><i data-lucide="plus"></i></button>
         </div>
       </div>
+      <div class="locrow"><input type="hidden" name="lat"><input type="hidden" name="lon">
+        <button type="button" data-act="locate" class="btn btn-line btn-sm"><i data-lucide="locate-fixed"></i>Use my location</button>
+        <span data-locnote>Optional. A place logged before keeps its spot on the map.</span></div>
       <button class="btn btn-gold w-full py-3">Add bundle</button>
     </form>
   </div>
@@ -344,6 +380,9 @@ tailwind.config = { theme: { extend: {
         <span class="track" aria-hidden="true"></span>
         <span><span class="font-semibold block">Urgent</span><span class="text-mute text-[.9375rem]">Listed first and tagged for everyone.</span></span>
       </label>
+      <div class="locrow"><input type="hidden" name="lat"><input type="hidden" name="lon">
+        <button type="button" data-act="locate" class="btn btn-line btn-sm"><i data-lucide="locate-fixed"></i>Use my location</button>
+        <span data-locnote>Optional. Puts the shelter on the map.</span></div>
       <button class="btn btn-night w-full py-3">Add shelter</button>
     </form>
   </div>
@@ -357,6 +396,12 @@ tailwind.config = { theme: { extend: {
       <button type="button" data-act="close" class="iconbtn" aria-label="Close"><i data-lucide="x"></i></button>
     </div>
     <div class="sheet-body">
+    <section class="demo-sec">
+      <h3>Two volunteers, one bundle</h3>
+      <p class="text-mute text-[.9375rem] mt-0.5 mb-4">Asha and Ben press Claim on the same bundle at the same moment. One gets it, the other is told "Too late", and the bundle is never counted twice.</p>
+      <button type="button" data-act="duel" id="duelGo" class="btn btn-gold w-full py-3"><i data-lucide="swords"></i>Run the conflict</button>
+      <div id="duelOut" class="mt-4"></div>
+    </section>
     <section class="demo-sec">
     <h3>Race test</h3>
     <p class="text-mute text-[.9375rem] mt-0.5 mb-4">Simulated volunteers all tap Claim on the same bundle at once. Exactly one should get it.</p>
@@ -390,6 +435,27 @@ tailwind.config = { theme: { extend: {
   </div>
 </dialog>
 
+<dialog id="dlgAudit" class="sheet" aria-labelledby="tAudit">
+  <div class="sheet-inner">
+    <div class="sheet-head">
+      <div><h2 id="tAudit" class="wide text-xl font-semibold">History</h2>
+        <p class="text-mute mt-1">Every claim, delivery, return, expiry and change, with who did it. Newest first.</p></div>
+      <button type="button" data-act="close" class="iconbtn" aria-label="Close"><i data-lucide="x"></i></button>
+    </div>
+    <div class="sheet-body">
+      <div class="flex flex-wrap gap-2 mb-3">
+        <select id="auditFilter" class="field" style="width:auto" aria-label="Show">
+          <option value="">Everything</option><option value="claim">Claims</option><option value="deliver">Deliveries</option>
+          <option value="release">Returns</option><option value="expire">Expired claims</option><option value="set-need">Need changes</option>
+        </select>
+        <button type="button" data-act="audit-csv" class="btn btn-line btn-sm"><i data-lucide="download"></i>Download CSV</button>
+      </div>
+      <div style="max-height:60vh;overflow:auto"><table class="audit"><thead><tr><th>When</th><th>Who</th><th>What</th><th>Details</th></tr></thead><tbody id="auditRows"></tbody></table></div>
+      <button type="button" data-act="audit-more" id="auditMore" class="btn btn-line btn-sm mt-3" style="display:none">Load older</button>
+    </div>
+  </div>
+</dialog>
+
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -413,12 +479,74 @@ let seen = null, lastRunId, lastDone = null, wantTicket = false, lastPts = null;
 let raceRunning = false, lastRaceKey = null;
 const shown = {}, barW = {};
 const isNew = k => seen && !seen.has(k);
-const myRun = () => S.runs.find(r => r.volunteer === name.trim());
+const myRun = () => S.runs.find(r => isMine(r.volunteerId, r.volunteer));
 
 // ---------- API ----------
 // config.js sets BLANKET_API: empty for the local server, the API Gateway URL on Amplify.
 const API = (window.BLANKET_API || '') + '/api';
-const post = (url, body, method = 'POST') => fetch(API + url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+async function post(url, body, method = 'POST') {
+  const headers = { 'Content-Type': 'application/json' };
+  const token = await idToken();
+  if (token) headers.Authorization = 'Bearer ' + token;
+  const r = await fetch(API + url, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 401 && AUTH) { signOut(); say('Please sign in again.', 'bad'); }
+  return r;
+}
+
+// ---------- sign-in (Cognito; only on AWS, where config.js sets BLANKET_AUTH) ----------
+// Plain calls to Cognito's API: sign up, sign in with email and password, refresh. The ID token carries the
+// volunteer's name and whether they are in the coordinators group; the API checks it on every change.
+const AUTH = window.BLANKET_AUTH || null;
+let session = null;                 // { idToken, refreshToken, exp }
+try { session = JSON.parse(localStorage.getItem('br-session')); } catch {}
+const claimsOf = t => { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch { return {}; } };
+function me() {
+  if (!AUTH) return null;
+  if (!session) return null;
+  const c = claimsOf(session.idToken), g = c['cognito:groups'] || [];
+  return { id: c.sub, name: (c.name || c.email || '').slice(0, 24), email: c.email, coordinator: g.includes('coordinators') };
+}
+async function cognito(action, body) {
+  const r = await fetch(`https://cognito-idp.${AUTH.region}.amazonaws.com/`, { method: 'POST',
+    headers: { 'Content-Type': 'application/x-amz-json-1.1', 'X-Amz-Target': 'AWSCognitoIdentityProviderService.' + action },
+    body: JSON.stringify(body) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.message || 'Sign-in failed. Try again.');
+  return d;
+}
+function keep(res, refreshToken) {
+  session = { idToken: res.IdToken, refreshToken: res.RefreshToken || refreshToken, exp: Date.now() + (res.ExpiresIn - 60) * 1000 };
+  store.set('br-session', JSON.stringify(session));
+  name = me().name; store.set('br-name', name);
+}
+async function signIn(email, password) {
+  const d = await cognito('InitiateAuth', { ClientId: AUTH.clientId, AuthFlow: 'USER_PASSWORD_AUTH', AuthParameters: { USERNAME: email, PASSWORD: password } });
+  keep(d.AuthenticationResult);
+}
+async function signUp(fullName, email, password) {
+  await cognito('SignUp', { ClientId: AUTH.clientId, Username: email, Password: password,
+    UserAttributes: [{ Name: 'email', Value: email }, { Name: 'name', Value: fullName }] });
+  await signIn(email, password);
+}
+function signOut() {
+  session = null; name = ''; needChange = null;
+  try { localStorage.removeItem('br-session'); } catch {}
+  store.set('br-name', ''); role = 'volunteer';
+  render();
+}
+let refreshing = null;
+async function idToken() {
+  if (!AUTH || !session) return null;
+  if (Date.now() < session.exp) return session.idToken;
+  refreshing ??= cognito('InitiateAuth', { ClientId: AUTH.clientId, AuthFlow: 'REFRESH_TOKEN_AUTH', AuthParameters: { REFRESH_TOKEN: session.refreshToken } })
+    .then(d => keep(d.AuthenticationResult, session.refreshToken), () => { session = null; try { localStorage.removeItem('br-session'); } catch {} })
+    .finally(() => { refreshing = null; });
+  await refreshing;
+  return session ? session.idToken : null;
+}
+const isCoordinator = () => !AUTH || !!(me() && me().coordinator);
+// Is this run or bundle mine? By account when signed in, by name locally.
+const isMine = (id, nm) => AUTH ? !!(me() && id && id === me().id) : !!nm && nm === name.trim();
 // quiet: codes the caller handles itself, answered as { failed: body } instead of a toast.
 async function api(method, url, body, quiet = []) {
   try {
@@ -579,13 +707,30 @@ function onboarding() {
         <li><span class="step-n">2</span><span><b class="text-white">Pick it up.</b> The app picks the shelter that needs it most.</span></li>
         <li><span class="step-n">3</span><span><b class="text-white">Deliver it</b> and slide to mark it done.</span></li>
       </ol>
-      <p class="mt-6 text-white/70">Start with your name.</p>
+      ${AUTH ? authForm() : `<p class="mt-6 text-white/70">Start with your name.</p>
       <div class="mt-2 flex gap-2 max-w-md">
         <label for="nameStart" class="sr-only">Your name</label>
         <input id="nameStart" name="n" required maxlength="24" autocomplete="given-name" placeholder="Your name" class="tin">
         <button class="btn btn-gold">Start</button>
-      </div>
+      </div>`}
     </form></section>`;
+}
+let authMode = 'in';            // 'in' or 'up'
+function authForm() {
+  const up = authMode === 'up';
+  return `<div class="mt-6 authcard">
+      <div class="authtabs" role="group" aria-label="Account">
+        <button type="button" data-act="authmode" data-v="in" aria-pressed="${!up}">Sign in</button>
+        <button type="button" data-act="authmode" data-v="up" aria-pressed="${up}">Create account</button>
+      </div>
+      ${up ? '<label for="aName" class="sr-only">Your name</label><input id="aName" name="fullname" required maxlength="24" autocomplete="name" placeholder="Your name (shown to coordinators)" class="tin">' : ''}
+      <label for="aEmail" class="sr-only">Email</label>
+      <input id="aEmail" name="email" type="email" required autocomplete="email" placeholder="Email" class="tin">
+      <label for="aPass" class="sr-only">Password</label>
+      <input id="aPass" name="password" type="password" required minlength="8" autocomplete="${up ? 'new-password' : 'current-password'}" placeholder="Password${up ? ' (8 or more characters)' : ''}" class="tin">
+      <p id="authErr" class="autherr" role="alert"></p>
+      <button class="btn btn-gold">${up ? 'Create account and start' : 'Sign in'}</button>
+    </div>`;
 }
 
 function idle(me) {
@@ -642,6 +787,7 @@ function ticket(mine) {
       <li class="stop"><span class="pin pin-a"></span><div><div class="stop-main">${esc(mine.point)}</div><div class="stop-sub">Pick up ${mine.qty} ${T}</div></div></li>
       <li class="stop"><span class="pin pin-b ${a ? 'pin-off' : ''}"></span><div>${dest}</div></li>
     </ol>
+    <div class="flex flex-wrap gap-x-4 gap-y-1 px-6 sm:px-7 pb-3">${runKm(mine) != null && !a ? `<span class="deadline"><i data-lucide="route"></i>${fmtKm(runKm(mine))} from pickup to shelter</span>` : ''}${deadline(mine)}</div>
     <div class="perf" aria-hidden="true"></div>
     <div class="tk-foot">${foot}</div></section>`;
 }
@@ -658,7 +804,7 @@ function volunteerView() {
     const free = b.status === 'AVAILABLE';
     const right = free
       ? `<button data-act="claim" data-id="${b.id}" class="btn btn-night btn-sm" ${canClaim ? '' : 'disabled'} aria-label="Claim ${b.qty} ${LABEL[b.type]} at ${esc(b.point)}">Claim</button>`
-      : `<span class="text-[.9375rem]">${b.claimed_by === me ? 'Your run' : 'With ' + esc(b.claimed_by)}</span>`;
+      : `<span class="text-[.9375rem]">${isMine(b.claimedById, b.claimed_by) ? 'Your run' : 'With ' + esc(b.claimed_by)}</span>`;
     return `<li class="prow ${free ? '' : 'is-taken'} ${isNew('b' + b.id) ? 'is-new' : ''}">
       <span class="picon"><i data-lucide="${ICON[b.type]}"></i></span>
       <span class="flex-1"><b class="num">${b.qty}</b> ${LABEL[b.type]}</span>${right}</li>`;
@@ -673,7 +819,7 @@ function volunteerView() {
       <div class="space-y-6">${top}
         <section class="panel"><div class="panel-head"><h2>Pickups waiting</h2><p>${hint}</p></div>${groups}</section>
       </div>
-      <aside>${shelters(false)}</aside>
+      <aside class="space-y-6">${shelters(false)}${mapPanel('Map', mine ? 'Your route is in gold.' : 'Where the pickups and shelters are.')}</aside>
     </div>`;
 }
 
@@ -683,7 +829,8 @@ function coordinatorView() {
     <li class="rrow">
       <span class="avatar avatar-soft">${esc(initial(r.volunteer))}</span>
       <div class="flex-1 min-w-0"><div class="font-semibold">${esc(r.volunteer)}</div>
-        <div class="text-mute text-[.9375rem]">${r.qty} ${LABEL[r.type]} from ${esc(r.point)} to ${r.shelterName ? esc(r.shelterName) : 'no shelter yet'}</div></div>
+        <div class="text-mute text-[.9375rem]">${r.qty} ${LABEL[r.type]} from ${esc(r.point)} to ${r.shelterName ? esc(r.shelterName) : 'no shelter yet'}${runKm(r) != null ? ` (${fmtKm(runKm(r))})` : ''}</div>
+        ${r.expiresAt ? `<div class="text-mute text-sm">Claim ends ${esc(new Date(r.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</div>` : ''}</div>
       ${r.alert ? '<span class="tag tag-alert">Alerted</span>' : ''}
     </li>`).join('') || '<li class="empty">Nobody is out right now.</li>';
   const feed = S.activity.map(a => {
@@ -697,12 +844,14 @@ function coordinatorView() {
       <div class="flex flex-wrap gap-2 shrink-0">
         <button data-act="open" data-dlg="dlgDonation" class="btn btn-gold"><i data-lucide="package-plus"></i>Log donation</button>
         <button data-act="open" data-dlg="dlgShelter" class="btn btn-line"><i data-lucide="house-plus"></i>Add shelter</button>
+        <button data-act="open" data-dlg="dlgAudit" class="btn btn-line"><i data-lucide="history"></i>History</button>
         <button data-act="open" data-dlg="dlgDemo" class="btn btn-line"><i data-lucide="presentation"></i>Demo tools</button>
       </div>
     </div>
     <div class="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] gap-6 lg:gap-8 mt-7 items-start">
       <div class="space-y-6">${shelters(true)}
-        <section class="panel"><div class="panel-head"><h2>On the road</h2><p>Volunteers carrying a bundle right now.</p></div><ul>${runs}</ul></section>
+        <section class="panel"><div class="panel-head"><h2>On the road</h2><p>Volunteers carrying a bundle right now. A claim not delivered within ${S.claimMinutes || 45} minutes goes back to the pool.</p></div><ul>${runs}</ul></section>
+        ${mapPanel('Map', 'Pickups, shelters and everyone on the road.')}
       </div>
       <div class="lg:sticky lg:top-6 space-y-6">
         ${weatherPanel()}
@@ -755,33 +904,27 @@ async function race(bundleId, n) {
     <div id="rVerdict" aria-live="polite"></div>`;
   const dots = out.querySelectorAll('.rdot');
   let won = 0, lost = 0, other = 0, winner = null;
-  const order = [...Array(n).keys()];               // fire in a random order so the winner varies between runs
-  for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  // All claims run inside one request on the server, at the same moment; the conditional write decides.
   const t0 = performance.now();
-  await Promise.all(order.map(async i => {
-    const volunteer = 'Racer ' + String(i + 1).padStart(2, '0');
-    let kind = 'err';
-    try {
-      const r = await post(`/bundles/${bundleId}/claim`, { volunteer });
-      const body = await r.json().catch(() => ({}));
-      if (r.ok) { kind = 'won'; winner = { volunteer, runId: body.runId }; }
-      else if (body.code === 'ALREADY_CLAIMED') kind = 'lost';
-    } catch {}
-    if (kind === 'won') won++; else if (kind === 'lost') lost++; else other++;
-    dots[i].classList.add(kind);
-    $('#rWon').textContent = won; $('#rLost').textContent = lost; $('#rWait').textContent = n - won - lost - other;
-  }));
-  const ms = Math.round(performance.now() - t0);
-  const st = await (await fetch(API + '/state')).json();
-  const holders = st.runs.filter(r => r.bundleId === bundleId).length;
+  const res = await api('POST', '/demo/race', { bundleId, count: n });
+  const results = res ? res.results : [];
+  for (const [i, x] of results.entries()) {
+    const kind = x.outcome === 'won' ? 'won' : x.outcome === 'lost' ? 'lost' : 'err';
+    if (kind === 'won') { won++; winner = { volunteer: x.name }; } else if (kind === 'lost') lost++; else other++;
+    setTimeout(() => { dots[i] && dots[i].classList.add(kind); }, reduce ? 0 : i * 12);
+  }
+  other += n - results.length;
+  $('#rWon').textContent = won; $('#rLost').textContent = lost; $('#rWait').textContent = 0;
+  const ms = res ? res.ms : Math.round(performance.now() - t0);
+  const holders = res ? res.holders : 0;
   const failed = other ? ` ${other} ${other === 1 ? 'request' : 'requests'} failed for another reason.` : '';
   const box = (ok, icon, text) => `<div class="verdict ${ok ? 'ok' : 'bad'}"><i data-lucide="${icon}"></i><p>${text}</p></div>`;
   const v = $('#rVerdict');
   if (won === 1 && holders === 1) {
     v.innerHTML = box(true, 'circle-check', `<b>No double claims.</b> ${esc(winner.volunteer)} got bundle #${bundleId}. ${lost} others were told "Too late". ${n} claims settled in ${ms} ms.${failed}`);
-    await post(`/runs/${winner.runId}/release`, { volunteer: winner.volunteer });
     v.insertAdjacentHTML('beforeend', `<p class="text-sm text-mute mt-2">The test claim was returned, so bundle #${bundleId} is waiting for pickup again.</p>`);
   } else if (won === 0) {
+
     v.innerHTML = box(false, 'circle-alert', `Nobody got bundle #${bundleId}: it was already taken before the race started.${failed}`);
   } else {
     v.innerHTML = box(false, 'circle-alert', `<b>Double claim.</b> ${won} volunteers were told they got bundle #${bundleId}, and it has ${holders} active runs.${failed}`);
@@ -789,6 +932,150 @@ async function race(bundleId, n) {
   lucide.createIcons();
   raceRunning = false; lastRaceKey = null;
   await load();
+}
+
+// ---------- map ----------
+// One Leaflet map, made once and moved into the view's #mapSlot after each render, so live updates never
+// rebuild it. Gold: collection points with bundles waiting. Navy: shelters. Lines: volunteers on the road.
+const km = (a, b) => {
+  if (!a || !b || a.lat == null || b.lat == null) return null;
+  const r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(h));
+};
+const fmtKm = d => d == null ? '' : d < 1 ? `${Math.round(d * 1000 / 50) * 50} m` : `${d.toFixed(1)} km`;
+const pointAt = p => S.bundles.find(b => b.point === p && b.lat != null);
+const shelterAt = id => S.shelters.find(s => s.id === id && s.lat != null);
+const runKm = r => km(pointAt(r.point), shelterAt(r.shelterId));
+let mapEl = null, map = null, mapLayer = null, mapFitKey = null;
+function mapPanel(title, sub) {
+  return `<section class="panel"><div class="panel-head"><h2>${title}</h2><p>${sub}</p></div>
+    <div class="maplegend"><span><i style="background:#F4A51C"></i>Pickups</span><span><i style="background:#17213A"></i>Shelters</span><span><i style="background:#2F7A57"></i>On the road</span></div>
+    <div id="mapSlot"></div></section>`;
+}
+function syncMap() {
+  const slot = $('#mapSlot');
+  if (!slot || !window.L) return;
+  if (!mapEl) {
+    mapEl = document.createElement('div'); mapEl.className = 'mapbox';
+    slot.appendChild(mapEl);
+    map = L.map(mapEl, { scrollWheelZoom: false }).setView([28.63, 77.22], 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+    mapLayer = L.layerGroup().addTo(map);
+  } else slot.appendChild(mapEl);
+  setTimeout(() => map.invalidateSize(), 0);
+  mapLayer.clearLayers();
+  const pts = new Map();
+  for (const b of S.bundles) if (b.lat != null) {
+    const p = pts.get(b.point) || { lat: b.lat, lon: b.lon, waiting: [] };
+    if (b.status === 'AVAILABLE') p.waiting.push(`${b.qty} ${LABEL[b.type]}`);
+    pts.set(b.point, p);
+  }
+  const all = [];
+  const mine = role === 'volunteer' ? myRun() : null;
+  for (const [nm, p] of pts) {
+    all.push([p.lat, p.lon]);
+    L.circleMarker([p.lat, p.lon], { radius: 9, color: '#8F5300', weight: 2, fillColor: '#F4A51C', fillOpacity: p.waiting.length ? .95 : .35 })
+      .bindPopup(`<b>${esc(nm)}</b><br>${p.waiting.length ? 'Waiting: ' + esc(p.waiting.join(', ')) : 'Nothing waiting'}`).addTo(mapLayer);
+  }
+  for (const s of S.shelters) if (s.lat != null) {
+    all.push([s.lat, s.lon]);
+    const needs = ['blankets', 'jackets'].filter(t => s.needs[t].qty > 0).map(t => `${s.needs[t].qty} ${t}`);
+    L.circleMarker([s.lat, s.lon], { radius: 10, color: '#17213A', weight: 2, fillColor: s.urgent ? '#B8361F' : '#22304F', fillOpacity: .95 })
+      .bindPopup(`<b>${esc(s.name)}</b>${s.urgent ? ' (urgent)' : ''}<br>${needs.length ? 'Needs ' + esc(needs.join(' and ')) : 'Covered'}`).addTo(mapLayer);
+  }
+  for (const r of S.runs) {
+    const a = pointAt(r.point), b = shelterAt(r.shelterId);
+    if (!a || !b) continue;
+    const isMe = mine && mine.id === r.id;
+    L.polyline([[a.lat, a.lon], [b.lat, b.lon]], { color: isMe ? '#F4A51C' : '#2F7A57', weight: isMe ? 5 : 3, dashArray: isMe ? null : '6 6' })
+      .bindPopup(`${esc(r.volunteer)}: ${r.qty} ${LABEL[r.type]}<br>${esc(r.point)} → ${esc(r.shelterName)} (${fmtKm(runKm(r))})`).addTo(mapLayer);
+  }
+  // Fit to everything once, then to my route when I get one; after that leave the view to the person.
+  const target = mine && pointAt(mine.point) && shelterAt(mine.shelterId)
+    ? [[pointAt(mine.point).lat, pointAt(mine.point).lon], [shelterAt(mine.shelterId).lat, shelterAt(mine.shelterId).lon]] : all;
+  const key = mine ? 'run' + mine.id + ':' + mine.shelterId : 'all';
+  if (target.length && key !== mapFitKey) { mapFitKey = key; map.fitBounds(target, { padding: [30, 30], maxZoom: 15 }); }
+}
+// "Use my location" in the donation and shelter forms.
+function locate(btn) {
+  const f = btn.closest('form'), note = f.querySelector('[data-locnote]');
+  if (!navigator.geolocation) { note.textContent = 'This browser cannot share a location.'; return; }
+  note.textContent = 'Finding you…';
+  navigator.geolocation.getCurrentPosition(p => {
+    f.elements.lat.value = p.coords.latitude.toFixed(5); f.elements.lon.value = p.coords.longitude.toFixed(5);
+    note.textContent = `Pinned at ${p.coords.latitude.toFixed(4)}, ${p.coords.longitude.toFixed(4)}.`;
+  }, () => { note.textContent = 'Location not shared. It will go on the map without it if the place is known.'; }, { timeout: 10000 });
+}
+
+// ---------- claim deadline ----------
+function deadline(r) {
+  if (!r.expiresAt) return '';
+  return `<span class="deadline" data-deadline="${esc(r.expiresAt)}"><i data-lucide="timer"></i><span></span></span>`;
+}
+function paintDeadline(el) {
+  const left = Math.round((Date.parse(el.dataset.deadline) - Date.now()) / 60000);
+  el.classList.toggle('soon', left <= 10);
+  el.lastElementChild.textContent = left > 0 ? `Deliver within ${left} min or it goes back to the pool` : 'Time is up: going back to the pool';
+}
+
+// ---------- history (audit trail) ----------
+let auditItems = [], auditMore = false;
+const ACTION = { claim: 'Claimed', 'claim-rejected': 'Too late', deliver: 'Delivered', 'deliver-confirmed': 'Delivered anyway', release: 'Returned',
+  expire: 'Expired', reroute: 'Re-routed', alert: 'Alerted', 'set-need': 'Need changed', 'add-bundle': 'Donation logged', 'add-shelter': 'Shelter added',
+  reset: 'Reset', seed: 'Demo data' };
+async function loadAudit(older) {
+  const before = older && auditItems.length ? `&before=${auditItems[auditItems.length - 1].id}` : '';
+  if (!older) { auditItems = []; $('#auditRows').innerHTML = '<tr><td colspan="4" class="text-mute">Loading…</td></tr>'; }
+  try {
+    const r = await post(`/audit?limit=100${before}`, null, 'GET');
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    auditItems = auditItems.concat(d.items); auditMore = d.more;
+  } catch (x) { $('#auditRows').innerHTML = `<tr><td colspan="4">${esc(x.message || 'Could not load the history.')}</td></tr>`; return; }
+  renderAudit();
+}
+function renderAudit() {
+  const f = $('#auditFilter').value;
+  const rows = auditItems.filter(a => !f || (a.action || '').startsWith(f));
+  $('#auditRows').innerHTML = rows.map(a => `<tr>
+      <td class="num whitespace-nowrap">${esc(new Date(a.ts).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</td>
+      <td>${esc(a.actor || '–')}</td>
+      <td><span class="act-tag">${esc(ACTION[a.action] || a.kind)}</span></td>
+      <td>${esc(a.msg)}</td></tr>`).join('') || '<tr><td colspan="4" class="text-mute">Nothing here yet.</td></tr>';
+  $('#auditMore').style.display = auditMore ? '' : 'none';
+}
+function auditCsv() {
+  const cols = ['id', 'ts', 'action', 'actor', 'actorId', 'bundleId', 'runId', 'shelterId', 'from', 'to', 'msg'];
+  const cell = v => v == null ? '' : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+  const csv = [cols.join(','), ...auditItems.map(a => cols.map(c => cell(a[c])).join(','))].join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = `blanket-run-history-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ---------- conflict demo: two volunteers, one bundle ----------
+async function duel() {
+  const b = S.bundles.find(x => x.status === 'AVAILABLE');
+  const out = $('#duelOut');
+  if (!b) { out.innerHTML = '<p class="text-mute">No bundle is waiting for pickup. Log a donation first.</p>'; return; }
+  $('#duelGo').disabled = true;
+  out.innerHTML = `<p class="text-mute text-[.9375rem] mb-2">Both claim bundle #${b.id} (${b.qty} ${LABEL[b.type]} at ${esc(b.point)}) at the same moment…</p>
+    <div class="duel"><div class="duel-card" id="dA"><b>Asha</b><span>Pressing Claim</span></div><div class="duel-card" id="dB"><b>Ben</b><span>Pressing Claim</span></div></div>`;
+  const r = await api('POST', '/demo/race', { bundleId: b.id, names: ['Asha', 'Ben'] });
+  $('#duelGo').disabled = false;
+  if (!r) return;
+  r.results.forEach((x, i) => {
+    const card = $(i ? '#dB' : '#dA');
+    card.classList.add(x.outcome === 'won' ? 'won' : 'lost');
+    card.lastElementChild.textContent = x.outcome === 'won' ? 'Got it' : x.outcome === 'lost' ? `"${x.error}"` : x.error;
+  });
+  const ok = r.results.filter(x => x.outcome === 'won').length === 1 && r.holders === 1;
+  out.insertAdjacentHTML('beforeend', `<div class="verdict ${ok ? 'ok' : 'bad'} mt-3"><i data-lucide="${ok ? 'circle-check' : 'circle-alert'}"></i><p>${ok
+    ? `<b>No double claim.</b> One transaction won; the other was refused by the condition <code>status = AVAILABLE</code>. Settled in ${r.ms} ms. The test claim was returned.`
+    : `<b>Something is off:</b> ${r.holders} active runs for one bundle.`}</p></div>`);
+  lucide.createIcons();
 }
 
 // ---------- render ----------
@@ -822,8 +1109,21 @@ function growBar(el) {
 }
 
 function chrome() {                      // header bits that live outside #main
+  if (!isCoordinator()) role = 'volunteer';            // only coordinators get the coordinator view
+  $('#roles').style.display = isCoordinator() ? '' : 'none';
   $('#roles').dataset.on = role;
   document.querySelectorAll('.role').forEach(b => b.setAttribute('aria-selected', b.dataset.role === role));
+  if (AUTH) {
+    const u = me();
+    $('#nameBox').style.display = 'none';
+    $('#acctBox').style.display = u ? '' : 'none';
+    if (u && $('#acctBox').dataset.who !== u.id + u.coordinator) {
+      $('#acctBox').dataset.who = u.id + u.coordinator;
+      $('#acctBox').innerHTML = `<span class="avatar">${esc(initial(u.name))}</span><span>${esc(u.name)}</span>
+        ${u.coordinator ? '<span class="rolechip">Coordinator</span>' : ''}<button type="button" data-act="signout">Sign out</button>`;
+    }
+    return;
+  }
   const showName = role === 'volunteer' && (name.trim() || document.activeElement === $('#name'));
   $('#nameBox').style.display = showName ? '' : 'none';
   $('#avatar').textContent = initial(name);
@@ -833,13 +1133,16 @@ function render() {
   if (!S) return;
   const ae = document.activeElement;
   if (busy || (ae && $('#main').contains(ae) && /INPUT|SELECT|TEXTAREA/.test(ae.tagName))) { pendingRender = true; return; } // do not wipe what someone is typing
+  if (AUTH && !me() && [...document.querySelectorAll('#main .authcard input')].some(i => i.value)) { pendingRender = true; return; }
   pendingRender = false;
   chrome();
   $('#main').innerHTML = role === 'volunteer' ? volunteerView() : coordinatorView();
   syncSheets();
   syncRace();
   syncDemo();
+  syncMap();
   lucide.createIcons();
+  document.querySelectorAll('[data-deadline]').forEach(paintDeadline);
   document.querySelectorAll('[data-count]').forEach(countUp);
   document.querySelectorAll('[data-bar]').forEach(growBar);
   seen = new Set([...S.bundles.map(b => 'b' + b.id), ...S.activity.map(a => 'a' + a.id)]);
@@ -926,10 +1229,20 @@ document.addEventListener('click', async e => {
   else if (act === 'release') { const r = await api('POST', `/runs/${id}/release`, v); if (r) say('Bundle returned. Someone else can pick it up.'); }
   else if (act === 'need') await api('PUT', `/shelters/${id}/needs`, { type: el.dataset.type, qty: +el.dataset.to });
   else if (act === 'reset' && confirm('Reset all demo data?')) { const r = await api('POST', '/reset'); if (r) say('Demo data reset.'); }
-  else if (act === 'open') { if (el.dataset.dlg === 'dlgDemo') { lastRaceKey = null; syncRace(); } $('#' + el.dataset.dlg).showModal(); }
+  else if (act === 'open') {
+    if (el.dataset.dlg === 'dlgDemo') { lastRaceKey = null; syncRace(); }
+    if (el.dataset.dlg === 'dlgAudit') loadAudit(false);
+    $('#' + el.dataset.dlg).showModal();
+  }
   else if (act === 'wx-check') { el.disabled = true; const r = await api('POST', '/weather/check'); if (r) say('Forecast updated.'); }
   else if (act === 'wx-sim') { const v = el.dataset.v; await api('POST', '/weather/simulate', { lowC: v === '' ? null : +v }); }
   else if (act === 'close') el.closest('dialog').close();
+  else if (act === 'signout') signOut();
+  else if (act === 'authmode') { authMode = el.dataset.v; pendingRender = false; $('#main').innerHTML = volunteerView(); lucide.createIcons(); syncMap(); }
+  else if (act === 'locate') locate(el);
+  else if (act === 'duel') duel();
+  else if (act === 'audit-more') loadAudit(true);
+  else if (act === 'audit-csv') auditCsv();
   else if (act === 'chip') { $('#dPoint').value = el.dataset.v; $('#dQty').focus(); }
   else if (act === 'bump') {
     const i = $('#' + el.dataset.for);
@@ -943,6 +1256,16 @@ document.addEventListener('change', async e => {
 document.addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target, d = Object.fromEntries(new FormData(f));
+  if (f.id === 'nameForm' && AUTH) {
+    const btn = f.querySelector('button.btn-gold'), err = $('#authErr');
+    btn.disabled = true; err.textContent = '';
+    try {
+      if (authMode === 'up') await signUp(String(d.fullname || '').trim().slice(0, 24), d.email.trim(), d.password);
+      else await signIn(d.email.trim(), d.password);
+      pendingRender = false; document.activeElement && document.activeElement.blur();
+      say(`Signed in as ${me().name}.`); return render();
+    } catch (x) { err.textContent = x.message; btn.disabled = false; return; }
+  }
   if (f.id === 'nameForm') {
     name = String(d.n || '').trim().slice(0, 24); store.set('br-name', name); $('#name').value = name;
     document.activeElement && document.activeElement.blur();
@@ -961,6 +1284,9 @@ document.addEventListener('submit', async e => {
   if (pendingRender) render();
 });
 document.addEventListener('focusout', () => setTimeout(() => { if (pendingRender) render(); }, 50));
+if (AUTH) name = me() ? me().name : '';
+$('#auditFilter').addEventListener('change', renderAudit);
+setInterval(() => document.querySelectorAll('[data-deadline]').forEach(paintDeadline), 15000);
 $('#name').value = name;
 $('#name').addEventListener('input', e => { name = e.target.value; store.set('br-name', name); $('#avatar').textContent = initial(name); });
 $('#name').addEventListener('change', () => { pendingRender = false; render(); });
