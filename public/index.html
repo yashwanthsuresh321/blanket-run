@@ -797,7 +797,7 @@ function volunteerView() {
   const top = !me ? onboarding() : mine ? ticket(mine) : idle(me);
   const open = S.bundles.filter(b => b.status !== 'DELIVERED');
   const points = [...new Set(open.map(b => b.point))];
-  const hint = !me ? 'Add your name above to claim one.'
+  const hint = !me ? (AUTH ? 'Sign in above to claim one.' : 'Add your name above to claim one.')
     : mine ? 'Finish your run to claim another.'
     : "Tap Claim and it's yours. If two people tap at once, the first tap wins.";
   const row = b => {
