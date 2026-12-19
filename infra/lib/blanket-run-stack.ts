@@ -11,6 +11,9 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as apigw from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import * as cr from 'aws-cdk-lib/custom-resources';
+import * as events from 'aws-cdk-lib/aws-events';
+import * as targets from 'aws-cdk-lib/aws-events-targets';
+import * as amplify from 'aws-cdk-lib/aws-amplify';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
@@ -28,6 +31,8 @@ const READ = ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan'];
 // What store.js calls. TransactWriteItems has no IAM action of its own: each Put/Update/Delete in it
 // is checked as that action.
 const WRITE = [...READ, 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem'];
+// The app router also runs the coordinator's Reset demo data, which empties tables in batches.
+const APP = [...WRITE, 'dynamodb:BatchWriteItem'];
 
 export class BlanketRunStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: cdk.StackProps) {
@@ -85,16 +90,16 @@ export class BlanketRunStack extends cdk.Stack {
       createDefaultStage: false,
       corsPreflight: {
         allowOrigins: ['*'],
-        allowMethods: [apigw.CorsHttpMethod.GET, apigw.CorsHttpMethod.POST],
+        allowMethods: [apigw.CorsHttpMethod.GET, apigw.CorsHttpMethod.POST, apigw.CorsHttpMethod.PUT],
         allowHeaders: ['content-type'],
       },
     });
     // A public demo endpoint with no sign-in: cap the request rate so a stray script cannot run up a bill.
-    // The burst of 100 still lets the 50-claim race through at once.
+    // Open screens poll GET /api/rev every 2 seconds; the burst of 200 still lets the 50-claim race through at once.
     const stage = api.addStage('DefaultStage', {
       stageName: '$default',
       autoDeploy: true,
-      throttle: { rateLimit: 25, burstLimit: 100 },
+      throttle: { rateLimit: 50, burstLimit: 200 },
     });
 
     const routes: [string, apigw.HttpMethod, string, string, string[]][] = [
@@ -111,6 +116,32 @@ export class BlanketRunStack extends cdk.Stack {
       });
     }
 
+    // The whole app API (core.js): every route the front end uses, coordinator actions included.
+    const app = fn('AppApi', 'router', APP);
+    api.addRoutes({
+      path: '/api/{proxy+}',
+      methods: [apigw.HttpMethod.GET, apigw.HttpMethod.POST, apigw.HttpMethod.PUT],
+      integration: new HttpLambdaIntegration('AppApiIntegration', app),
+    });
+
+    // Tonight's low from Open-Meteo every 30 minutes, kept in the meta table for every screen.
+    const tick = fn('WeatherCheck', 'tick', WRITE);
+    new events.Rule(this, 'WeatherSchedule', {
+      schedule: events.Schedule.rate(cdk.Duration.minutes(30)),
+      targets: [new targets.LambdaFunction(tick)],
+    });
+
+    // The front end on Amplify Hosting (https). infra/deploy-frontend.mjs uploads public/ to the main branch,
+    // with config.js pointing the page at this API.
+    const web = new amplify.CfnApp(this, 'Web', {
+      name: `${prefix}-web`,
+      platform: 'WEB',
+      customRules: [{ source: '/<*>', target: '/index.html', status: '404-200' }],
+    });
+    const branch = new amplify.CfnBranch(this, 'WebMain', { appId: web.attrAppId, branchName: 'main', stage: 'PRODUCTION' });
+
+    new cdk.CfnOutput(this, 'WebUrl', { value: `https://${branch.branchName}.${web.attrDefaultDomain}`, description: 'The app on Amplify Hosting' });
+    new cdk.CfnOutput(this, 'AmplifyAppId', { value: web.attrAppId, description: 'Used by deploy-frontend.mjs' });
     new cdk.CfnOutput(this, 'ApiUrl', { value: stage.url, description: 'Base URL of the API' });
     new cdk.CfnOutput(this, 'TablePrefix', { value: prefix, description: 'TABLE_PREFIX for the local app' });
     new cdk.CfnOutput(this, 'Region', { value: this.region, description: 'AWS_REGION for the local app' });

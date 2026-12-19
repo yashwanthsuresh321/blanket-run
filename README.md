@@ -32,7 +32,8 @@ The 3-minute demo video script, with a shot list and a setup checklist, is in [d
 
 | Part | File | Notes |
 |---|---|---|
-| Backend | `server.js` | Express, REST API, Server-Sent Events for live updates, weather |
+| API | `core.js` | Every route, the weather and the cold-night flags; served by Lambda on AWS and by `server.js` locally |
+| Local server | `server.js` | Express: serves `public/` and `core.js` for `npm start` |
 | Data | `store.js` | Every DynamoDB read and write (AWS SDK v3) |
 | Tables | `tables.js` | The five tables' names and keys, shared with the CDK app in `infra/` |
 | Front end | `public/index.html` | Single page, vanilla JS, Tailwind CDN, Lucide icons |
@@ -58,7 +59,7 @@ The same transaction writes the volunteer's lock item (`attribute_not_exists`, s
 | `blanket-run-activity` | `feed` + `id` | the activity log; one query returns the newest 25 |
 | `blanket-run-meta` | `pk` | id counters, and one lock item per volunteer with an active run |
 
-The weather reading and the list of open live-update connections are kept in the server's memory. Each browser keeps the volunteer's name and last view in localStorage.
+The weather reading and a change counter (`counter:rev`) are kept in the meta table too, so nothing lives in a server's memory: each open screen asks `GET /api/rev` every 2 seconds and reloads only when it moved. Each browser keeps the volunteer's name and last view in localStorage.
 
 **Shelter changes**: after every change the server re-checks each active run. If a shelter no longer needs what a volunteer is carrying, the run gets an alert with the best alternative shelter. Volunteers are sent to the shelter with the most remaining need, after subtracting what is already on the way; a shelter marked urgent wins only when two shelters need the same amount.
 
@@ -79,7 +80,7 @@ The weather reading and the list of open live-update connections are kept in the
 | Method | Path | Who |
 |---|---|---|
 | GET | `/api/state` | everyone |
-| GET | `/api/events` (SSE) | everyone |
+| GET | `/api/rev` (polled every 2 s) | everyone |
 | POST | `/api/bundles/:id/claim` `{volunteer}` | volunteer |
 | POST | `/api/runs/:id/deliver` / `reroute` / `release` `{volunteer}` | volunteer (own run only) |
 | POST | `/api/bundles` `{point,type,qty}` | coordinator |
@@ -93,11 +94,11 @@ The weather reading and the list of open live-update connections are kept in the
 
 | Here | On AWS |
 |---|---|
-| `public/index.html` | Amplify Hosting |
-| Express routes | API Gateway + Lambda |
+| `public/index.html` | Done: Amplify Hosting (https) |
+| Express routes | Done: API Gateway + one Lambda (`core.js`) |
 | Data | Done: DynamoDB, five tables (see Where the data lives) |
 | No double claims | Done: `TransactWriteItems` with `ConditionExpression: #s = :available` |
-| Server-Sent Events | AppSync subscriptions or API Gateway WebSockets |
+| Live updates | Done without a server: screens poll a change counter. Next: API Gateway WebSockets or AppSync for push |
 | Alert on shelter change | DynamoDB Streams → Lambda → SNS |
 | 30-minute forecast check | EventBridge Scheduler → Lambda → Open-Meteo → DynamoDB |
 | Cold-night banner | AppSync subscription; texts via AWS End User Messaging (Amazon Pinpoint support ended 30 Oct 2026) |
@@ -105,7 +106,7 @@ The weather reading and the list of open live-update connections are kept in the
 
 ## Running on AWS
 
-The CDK app in `infra/` creates the app's DynamoDB tables and puts the claim API on API Gateway and Lambda. The local Express app and the Lambdas share the same tables and the same data layer (`store.js`), so a claim made on either side shows up on both.
+The CDK app in `infra/` creates the app's DynamoDB tables, puts the whole API on API Gateway and Lambda, checks the weather every 30 minutes with an EventBridge schedule, and hosts the front end on Amplify Hosting. The local Express app and the Lambdas share the same tables and the same data layer (`store.js`), so a claim made on either side shows up on both.
 
 ```
                      API Gateway (HTTP API, 25 req/s, bursts of 100)
@@ -125,7 +126,9 @@ local app (npm start) ───────────────────�
 
   A failed bundle condition becomes `409 {code: "ALREADY_CLAIMED"}`, the same reply as the local API.
 - **The Lambdas** ([`infra/lambda/api.mjs`](infra/lambda/api.mjs)) do what the matching Express routes do, including re-checking active runs after every claim or release. They are bundled with esbuild on your machine, so no Docker is needed.
-- **Live updates** still come from the Express server. A claim made through the Lambda API reaches open browser screens only on their next refresh or the next change made through Express.
+- **Live updates** need no server: every change writes an activity note, which also moves a change counter in the meta table. Open screens poll `GET /api/rev` (one small read) every 2 seconds, every 15 while the tab is hidden, and load the full state only when it moved.
+- **A need changed mid-route**: each shelter need has a version, `v`, that every coordinator edit moves, and a run remembers the version it was routed with. If the version moved and the shelter now needs less than the volunteer carries, delivery answers `409 NEED_CHANGED` with what the shelter needs now and the shelter that needs it most instead; the volunteer can re-route or deliver anyway (`confirm: true`). The delivery itself is a conditional write on that version, so an edit made at the same instant is caught too.
+- **The front end** is `public/` on Amplify Hosting. `npm run deploy` uploads it after the stack, with a `config.js` that points the page at the API Gateway URL (`npm run deploy:web` uploads only the front end).
 - **Permissions**: the GET functions may only read. Claim and release may read, put, update and delete items, only in these five tables.
 
 **Deploy** (Node 18+, AWS CLI 2.32+):
@@ -136,7 +139,7 @@ aws login                 # opens the browser; pick region ap-south-1 (Mumbai) w
 npm install               # repo root: store.js and the AWS SDK it uses
 cd infra && npm install
 npx cdk bootstrap         # once per account and region
-npm run deploy            # prints ApiUrl, TablePrefix and Region; writes infra/cdk-outputs.json
+npm run deploy            # the stack, then the front end; prints WebUrl (https, Amplify) and ApiUrl
 ```
 
 Deploy before the first `npm start`: the stack creates the tables, and the app only reads and writes them. For a second, separate copy, use `npm run deploy -- -c tablePrefix=demo2` and run the local app with `TABLE_PREFIX=demo2`.
@@ -160,7 +163,7 @@ New AWS accounts often run only 10 Lambda functions at once. Claims refused by t
 - No real sign-in: a volunteer is just a name. Anyone typing the same name acts as that person.
 - The coordinator tab is open to everyone.
 - Needs AWS to run: there is no offline mode.
-- Single server process; SSE clients live in memory.
+- Screens learn about changes by polling every 2 seconds, not by push.
 - Each request reads the tables whole with strongly consistent scans: fine for one city's drive, not for thousands of bundles.
 - One forecast point for the whole drive; shelters have no coordinates of their own.
 - The race test runs from one browser, which sends at most about six requests at a time; the guarantee comes from the conditional write, not from the timing.

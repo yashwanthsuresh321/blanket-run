@@ -98,6 +98,37 @@ const deleteTables = () => Promise.allSettled(Object.keys(TABLES).map(t => ddb.s
     assert.strictEqual(s.bundles.find(b => b.id === 3).status, 'AVAILABLE');
     console.log('ok  released bundle is claimable again');
 
+    // 7b. A need lowered mid-route: delivery is stopped with NEED_CHANGED and another shelter is offered.
+    //     10 jackets from Shiv Mandir go to Rain Basera (needs 12); the coordinator lowers it to 4 on the way.
+    assert.strictEqual((await call('POST', '/bundles/4/claim', { volunteer: 'Mira' })).status, 200);
+    s = await state();
+    const mira = s.runs.find(r => r.volunteer === 'Mira');
+    assert.strictEqual(mira.shelterName, 'Rain Basera');
+    await call('PUT', '/shelters/2/needs', { type: 'jackets', qty: 4 });
+    const stopped = await call('POST', `/runs/${mira.id}/deliver`, { volunteer: 'Mira' });
+    assert.strictEqual(stopped.status, 409);
+    assert.strictEqual(stopped.body.code, 'NEED_CHANGED');
+    assert.strictEqual(stopped.body.needNow, 4);
+    assert.strictEqual(stopped.body.altName, "Children's Home");
+    assert.strictEqual((await state()).shelters.find(x => x.id === 2).needs.jackets.qty, 4, 'a stopped delivery changes nothing');
+    //     Re-routed runs carry the new shelter's version, so the next delivery goes straight through.
+    assert.strictEqual((await call('POST', `/runs/${mira.id}/reroute`, { volunteer: 'Mira' })).status, 200);
+    assert.strictEqual((await call('POST', `/runs/${mira.id}/deliver`, { volunteer: 'Mira' })).status, 200);
+    s = await state();
+    assert.strictEqual(s.shelters.find(x => x.id === 3).needs.jackets.qty, 0);
+    //     "Deliver anyway" (confirm) after a change: bundle 5 (12 blankets) to Night Shelter, need lowered to 3.
+    await call('PUT', '/shelters/2/needs', { type: 'jackets', qty: 12 });
+    await call('PUT', '/shelters/1/needs', { type: 'blankets', qty: 12 });
+    assert.strictEqual((await call('POST', '/bundles/5/claim', { volunteer: 'Ravi' })).status, 200);
+    const ravi = (await state()).runs.find(r => r.volunteer === 'Ravi');
+    assert.strictEqual(ravi.shelterId, 1);
+    await call('PUT', '/shelters/1/needs', { type: 'blankets', qty: 3 });
+    assert.strictEqual((await call('POST', `/runs/${ravi.id}/deliver`, { volunteer: 'Ravi' })).body.code, 'NEED_CHANGED');
+    assert.strictEqual((await call('POST', `/runs/${ravi.id}/deliver`, { volunteer: 'Ravi', confirm: true })).status, 200);
+    assert.strictEqual((await state()).shelters.find(x => x.id === 1).needs.blankets.qty, 0);
+    await call('PUT', '/shelters/3/needs', { type: 'jackets', qty: 10 });   // back as the later tests expect
+    console.log('ok  need lowered mid-route -> delivery stopped, alternative offered; confirm delivers anyway');
+
     // 8. Input validation.
     assert.strictEqual((await call('POST', '/bundles', { point: '', type: 'blankets', qty: 5 })).status, 400);
     assert.strictEqual((await call('PUT', '/shelters/1/needs', { type: 'socks', qty: 5 })).status, 400);

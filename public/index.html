@@ -10,6 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,300..800&family=Anek+Devanagari:wdth,wght@75..125,400..700&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script src="config.js"></script>
 <script>
 tailwind.config = { theme: { extend: {
   fontFamily: { sans: ['"Anek Latin"', '"Anek Devanagari"', 'system-ui', 'sans-serif'] },
@@ -415,10 +416,15 @@ const isNew = k => seen && !seen.has(k);
 const myRun = () => S.runs.find(r => r.volunteer === name.trim());
 
 // ---------- API ----------
-async function api(method, url, body) {
+// config.js sets BLANKET_API: empty for the local server, the API Gateway URL on Amplify.
+const API = (window.BLANKET_API || '') + '/api';
+const post = (url, body, method = 'POST') => fetch(API + url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+// quiet: codes the caller handles itself, answered as { failed: body } instead of a toast.
+async function api(method, url, body, quiet = []) {
   try {
-    const r = await fetch('/api' + url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    const r = await post(url, body, method);
     const data = await r.json().catch(() => ({}));
+    if (!r.ok && quiet.includes(data.code)) return { failed: data };
     if (!r.ok) { say(data.error || 'Request failed', 'bad'); await load(); return null; }
     return data;
   } catch { say('Cannot reach the server. Check your connection.', 'bad'); return null; }
@@ -428,7 +434,7 @@ let loading = null, reloadAgain = false;
 function load() {
   if (loading) { reloadAgain = true; return loading; }
   loading = (async () => {
-    try { do { reloadAgain = false; S = await (await fetch('/api/state')).json(); render(); } while (reloadAgain); }
+    try { do { reloadAgain = false; S = await (await fetch(API + '/state')).json(); lastRev = S.rev; render(); } while (reloadAgain); }
     finally { loading = null; }
   })();
   return loading;
@@ -453,11 +459,21 @@ function spark(x, y) {
 // ---------- live updates ----------
 function setLive(on) { $('#liveDot').dataset.on = on; $('#liveText').textContent = on ? 'Live' : 'Reconnecting'; }
 function ping() { const d = $('#liveDot'); d.classList.remove('ping'); void d.offsetWidth; d.classList.add('ping'); }
+// No server holds a connection open: every change moves a counter in DynamoDB, and each screen asks for it
+// every 2 seconds (every 15 while the tab is hidden). One small read; the full state loads only on a change.
+let lastRev = null, pollTimer;
+async function poll() {
+  clearTimeout(pollTimer);
+  try {
+    const { rev } = await (await fetch(API + '/rev')).json();
+    setLive(true);
+    if (rev !== lastRev) { if (lastRev !== null) ping(); await load(); }
+  } catch { setLive(false); }
+  pollTimer = setTimeout(poll, document.hidden ? 15000 : 2000);
+}
 function connect() {
-  const es = new EventSource('/api/events');
-  es.onopen = () => { setLive(true); load(); };
-  es.addEventListener('change', () => { ping(); load(); });
-  es.onerror = () => setLive(false);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+  load().then(() => setLive(true), () => setLive(false)).finally(poll);
 }
 
 // ---------- pieces ----------
@@ -601,7 +617,17 @@ function ticket(mine) {
       ? `<div class="stop-main">${esc(mine.shelterName)}</div><div class="stop-sub">Drop them off here</div>`
       : `<div class="stop-main text-white/60">No shelter yet</div><div class="stop-sub">You'll be routed as soon as a shelter asks for ${T}.</div>`;
   let foot;
-  if (a) foot = `
+  const nc = needChange && needChange.runId === mine.id ? needChange : null;
+  // The delivery was stopped: a coordinator lowered this shelter's need while the volunteer was on the way.
+  if (nc && !a) foot = `
+    <div class="tk-alert" role="alert"><i data-lucide="triangle-alert"></i>
+      <p>${esc(nc.error)}${nc.altName ? ` <b>${esc(nc.altName)}</b> still needs ${T}.` : ''}</p></div>
+    <div class="flex flex-wrap gap-2 mt-3">
+      ${nc.altName ? `<button data-act="reroute" data-id="${mine.id}" data-alt="${esc(nc.altName)}" class="btn btn-gold">Go to ${esc(nc.altName)}</button>` : ''}
+      <button data-act="deliver-anyway" data-id="${mine.id}" class="btn btn-dark-line">I'm here, deliver all ${mine.qty}</button>
+      <button data-act="release" data-id="${mine.id}" class="btn btn-dark-line">Return bundle</button>
+    </div>`;
+  else if (a) foot = `
     <div class="tk-alert" role="alert"><i data-lucide="triangle-alert"></i>
       <p>${a.altName ? `<b>${esc(a.altName)}</b> still needs ${T}. Take them there instead?` : `No other shelter needs ${T} right now. Return the bundle so it can go out later.`}</p></div>
     <div class="flex flex-wrap gap-2 mt-3">
@@ -736,7 +762,7 @@ async function race(bundleId, n) {
     const volunteer = 'Racer ' + String(i + 1).padStart(2, '0');
     let kind = 'err';
     try {
-      const r = await fetch(`/api/bundles/${bundleId}/claim`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ volunteer }) });
+      const r = await post(`/bundles/${bundleId}/claim`, { volunteer });
       const body = await r.json().catch(() => ({}));
       if (r.ok) { kind = 'won'; winner = { volunteer, runId: body.runId }; }
       else if (body.code === 'ALREADY_CLAIMED') kind = 'lost';
@@ -746,14 +772,14 @@ async function race(bundleId, n) {
     $('#rWon').textContent = won; $('#rLost').textContent = lost; $('#rWait').textContent = n - won - lost - other;
   }));
   const ms = Math.round(performance.now() - t0);
-  const st = await (await fetch('/api/state')).json();
+  const st = await (await fetch(API + '/state')).json();
   const holders = st.runs.filter(r => r.bundleId === bundleId).length;
   const failed = other ? ` ${other} ${other === 1 ? 'request' : 'requests'} failed for another reason.` : '';
   const box = (ok, icon, text) => `<div class="verdict ${ok ? 'ok' : 'bad'}"><i data-lucide="${icon}"></i><p>${text}</p></div>`;
   const v = $('#rVerdict');
   if (won === 1 && holders === 1) {
     v.innerHTML = box(true, 'circle-check', `<b>No double claims.</b> ${esc(winner.volunteer)} got bundle #${bundleId}. ${lost} others were told "Too late". ${n} claims settled in ${ms} ms.${failed}`);
-    await fetch(`/api/runs/${winner.runId}/release`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ volunteer: winner.volunteer }) });
+    await post(`/runs/${winner.runId}/release`, { volunteer: winner.volunteer });
     v.insertAdjacentHTML('beforeend', `<p class="text-sm text-mute mt-2">The test claim was returned, so bundle #${bundleId} is waiting for pickup again.</p>`);
   } else if (won === 0) {
     v.innerHTML = box(false, 'circle-alert', `Nobody got bundle #${bundleId}: it was already taken before the race started.${failed}`);
@@ -845,11 +871,13 @@ async function deliver(d) {
   d.track.classList.add('is-done');
   const run = S.runs.find(r => r.id == d.id);
   lastDone = run ? { qty: run.qty, type: run.type, shelter: run.shelterName } : null;
-  const r = await api('POST', `/runs/${d.id}/deliver`, { volunteer: name.trim() });
-  if (!r) lastDone = null;
+  const r = await api('POST', `/runs/${d.id}/deliver`, { volunteer: name.trim() }, ['NEED_CHANGED']);
+  if (!r || r.failed) lastDone = null;
+  if (r && r.failed) { needChange = { runId: +d.id, ...r.failed }; say('This shelter now needs less. Choose what to do.', 'bad'); }
   busy = false;
   await load();
 }
+let needChange = null;   // the last NEED_CHANGED answer for my run: { runId, error, altName, ... }
 document.addEventListener('pointerdown', e => {
   const knob = e.target.closest('.slider-knob');
   if (!knob || busy) return;
@@ -887,7 +915,14 @@ document.addEventListener('click', async e => {
     const r = await api('POST', `/bundles/${id}/claim`, v);
     if (r) { spark(box.left + box.width / 2, box.top + box.height / 2); lastDone = null; wantTicket = true; await load(); }
   }
-  else if (act === 'reroute') { const r = await api('POST', `/runs/${id}/reroute`, v); if (r) say(`Re-routed. Head to ${el.dataset.alt}.`); }
+  else if (act === 'reroute') { const r = await api('POST', `/runs/${id}/reroute`, v); if (r) { needChange = null; say(`Re-routed. Head to ${el.dataset.alt}.`); await load(); } }
+  else if (act === 'deliver-anyway') {
+    const run = S.runs.find(r => r.id == id);
+    const r = await api('POST', `/runs/${id}/deliver`, { ...v, confirm: true });
+    needChange = null;
+    if (r) lastDone = run ? { qty: run.qty, type: run.type, shelter: run.shelterName } : null;
+    await load();
+  }
   else if (act === 'release') { const r = await api('POST', `/runs/${id}/release`, v); if (r) say('Bundle returned. Someone else can pick it up.'); }
   else if (act === 'need') await api('PUT', `/shelters/${id}/needs`, { type: el.dataset.type, qty: +el.dataset.to });
   else if (act === 'reset' && confirm('Reset all demo data?')) { const r = await api('POST', '/reset'); if (r) say('Demo data reset.'); }

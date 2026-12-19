@@ -6,6 +6,8 @@
 //   POST /bundles/{id}/claim   -> claim    {volunteer}  -> {runId}
 //   POST /runs/{id}/release    -> release  {volunteer}  (the volunteer returns the bundle to the pool)
 //   (CloudFormation)           -> seed     loads the demo data once, after the tables are created
+//   ANY  /api/{proxy+}         -> router   every route the app uses (core.js), for the Amplify front end
+//   (every 30 minutes)         -> tick     weather check
 //
 // The claim itself (store.claim) is one DynamoDB transaction whose bundle update carries
 // ConditionExpression status = AVAILABLE, the twin of the old SQL
@@ -66,3 +68,22 @@ export function makeHandlers(getStore) {
 let store;
 const live = makeHandlers(async () => (store ??= await import('../../store.js').then(m => m.default ?? m)));
 export const { list, state, claim, release, seed } = live;
+
+// The whole app API, ANY /api/{proxy+}: the same routes as the local Express server (core.js), so the
+// front end on Amplify needs nothing else. `getCore` resolves to core.js here, or to a fake in tests.
+export function makeRouter(getCore) {
+  return async event => {
+    let body;
+    try { body = readBody(event); }
+    catch { return fail(400, 'BAD_INPUT', 'Send a JSON body.'); }
+    const method = event.requestContext?.http?.method || event.httpMethod;
+    const path = (event.rawPath || event.path || '').replace(/^\/api(?=\/|$)/, '') || '/';
+    const out = await (await getCore()).dispatch(method, path, body);
+    return json(out.status, out.body);
+  };
+}
+let core;
+const getCore = async () => (core ??= await import('../../core.js').then(m => m.default ?? m));
+export const router = makeRouter(getCore);
+// Every 30 minutes (EventBridge schedule): read tonight's low and flag a cold night.
+export const tick = async () => { await (await getCore()).checkWeather(); return { ok: true }; };

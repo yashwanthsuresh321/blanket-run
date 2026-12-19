@@ -16,9 +16,10 @@ const db = () => client ??= DynamoDBDocumentClient.from(new DynamoDBClient({ reg
   { marshallOptions: { removeUndefinedValues: true } });
 const tbl = name => tableName(name);
 
+// details: extra fields for the client (for example what a shelter needs now), sent next to code and error.
 class AppError extends Error {
-  constructor(code, status, message, { broadcast = false } = {}) {
-    super(message); this.code = code; this.status = status; this.broadcast = broadcast;
+  constructor(code, status, message, { broadcast = false, details } = {}) {
+    super(message); this.code = code; this.status = status; this.broadcast = broadcast; this.details = details;
   }
 }
 const fail = (code, status, message, opts) => { throw new AppError(code, status, message, opts); };
@@ -51,9 +52,26 @@ async function nextId(table) {
   }));
   return r.Attributes.n;
 }
+// Every change writes a note, so the note also moves the revision counter that screens poll (GET /api/rev)
+// to know when to reload. No server has to hold open connections.
 async function note(kind, msg) {
   const id = await nextId('activity');
   await db().send(new PutCommand({ TableName: tbl('activity'), Item: { feed: 'all', id, ts: now(), kind, msg } }));
+  await bump();
+}
+const bump = () => nextId('rev');
+async function rev() {
+  const item = await get('meta', { pk: 'counter:rev' });
+  return item ? item.n : 0;
+}
+
+// The weather reading lives in the meta table, so every Lambda (and the local server) sees the same one.
+async function getWeather() {
+  const item = await get('meta', { pk: 'weather' });
+  return { lowC: null, checkedAt: null, error: null, simulatedLowC: null, ...(item ? item.w : {}) };
+}
+async function saveWeather(w) {
+  await db().send(new PutCommand({ TableName: tbl('meta'), Item: { pk: 'weather', w } }));
 }
 
 // Transactions on the same item at the same moment can be cancelled with TransactionConflict;
@@ -89,6 +107,8 @@ async function loadWorld() {
   for (const r of runs) { const b = byId.get(r.bundleId) || {}; Object.assign(r, { type: b.type, qty: b.qty, point: b.point }); }
   return { shelters, runs, bundles };
 }
+// with (needV), so at delivery we can tell whether the shelter's need was changed while the volunteer was on the road.
+const ver = (shelter, type) => shelter.needs[type].v ?? 0;
 const shelterName = (world, id) => (world.shelters.find(s => s.id === id) || {}).name;
 
 // What a shelter still needs after counting what is already on the way (leaving out one run, when re-routing it).
@@ -132,7 +152,7 @@ async function doRecheck() {
     if (r.shelterId == null) {
       const alt = suggest(world, r.type, 0, r.id);
       if (!alt) continue;
-      await updateRun(r.id, 'SET #sh = :sh REMOVE #al', { '#sh': 'shelterId', '#al': 'alert' }, { ':sh': alt.id });
+      await updateRun(r.id, 'SET #sh = :sh, needV = :nv REMOVE #al', { '#sh': 'shelterId', '#al': 'alert' }, { ':sh': alt.id, ':nv': ver(alt, r.type) });
       r.shelterId = alt.id; r.alert = undefined;
     }
     const key = r.shelterId + '|' + r.type;
@@ -168,7 +188,7 @@ async function snapshot() {
     shelters: world.shelters.map(s => ({
       id: s.id, name: s.name, urgent: !!s.urgent,
       needs: Object.fromEntries(TYPES.map(t => [t, {
-        qty: s.needs[t].qty, original: s.needs[t].original,
+        qty: s.needs[t].qty, original: s.needs[t].original, v: s.needs[t].v ?? 0,
         onTheWay: world.runs.filter(r => r.shelterId === s.id && r.type === t).reduce((n, r) => n + r.qty, 0),
       }])),
     })),
@@ -223,7 +243,7 @@ async function claim(bundleId, volunteer) {
   const world = await loadWorld();
   const bundle = world.bundles.find(b => b.id === id);
   const dest = suggest(world, bundle.type, 0, runId);
-  if (dest) await updateRun(runId, 'SET #sh = :sh', { '#sh': 'shelterId' }, { ':sh': dest.id });
+  if (dest) await updateRun(runId, 'SET #sh = :sh, needV = :nv', { '#sh': 'shelterId' }, { ':sh': dest.id, ':nv': ver(dest, bundle.type) });
   await note('ok', `${v} claimed #${id} (${bundle.qty} ${bundle.type}) → ${dest ? dest.name : 'no shelter needs this yet'}`);
   return { runId };
 }
@@ -242,21 +262,33 @@ const endRun = (run, status) => ({ Update: {
 } });
 const unlock = run => ({ Delete: { TableName: tbl('meta'), Key: { pk: `volunteer:${run.volunteer}` } } });
 
-async function deliver(runId, volunteer) {
+// confirm: the volunteer has seen that the need shrank and is delivering anyway (they are already there).
+async function deliver(runId, volunteer, { confirm = false } = {}) {
   const run = await ownRun(runId, volunteer);
   if (run.shelterId == null) fail('NO_DEST', 409, 'No shelter needs this yet. Return it to the pool or wait.');
   const bundle = await get('bundles', { id: run.bundleId });
   for (let attempt = 1; ; attempt++) {
     const shelter = await get('shelters', { id: run.shelterId });
-    const had = shelter.needs[bundle.type].qty;
+    const had = shelter.needs[bundle.type].qty, v = ver(shelter, bundle.type);
+    // A coordinator changed this need after the run was routed, and the shelter now needs less than the
+    // volunteer carries: stop and ask, offering the shelter that needs it most instead.
+    if (!confirm && v !== (run.needV ?? 0) && had < bundle.qty) {
+      const alt = suggest(await loadWorld(), bundle.type, shelter.id, run.id);
+      fail('NEED_CHANGED', 409, had
+        ? `${shelter.name} now needs only ${had} ${bundle.type}, not all ${bundle.qty}. The need was changed while you were on the way.`
+        : `${shelter.name} no longer needs ${bundle.type}. The need was changed while you were on the way.`,
+        { details: { shelter: shelter.name, needNow: had, carrying: bundle.qty, type: bundle.type, altId: alt ? alt.id : null, altName: alt ? alt.name : null } });
+    }
     try {
       await transact([
-        // Needs only go down to 0. The condition catches a coordinator edit made in between; then we read again.
+        // Needs only go down to 0. The condition is the version we just checked: a coordinator edit made in
+        // between fails it, and we read and check again.
         { Update: {
           TableName: tbl('shelters'), Key: { id: shelter.id },
-          UpdateExpression: 'SET #n.#t.#q = :left', ConditionExpression: '#n.#t.#q = :had',
-          ExpressionAttributeNames: { '#n': 'needs', '#t': bundle.type, '#q': 'qty' },
-          ExpressionAttributeValues: { ':left': Math.max(0, had - bundle.qty), ':had': had },
+          UpdateExpression: 'SET #n.#t.#q = :left',
+          ConditionExpression: '#n.#t.#q = :had AND (attribute_not_exists(#n.#t.#v) OR #n.#t.#v = :v)',
+          ExpressionAttributeNames: { '#n': 'needs', '#t': bundle.type, '#q': 'qty', '#v': 'v' },
+          ExpressionAttributeValues: { ':left': Math.max(0, had - bundle.qty), ':had': had, ':v': v },
         } },
         { Update: {
           TableName: tbl('bundles'), Key: { id: bundle.id }, UpdateExpression: 'SET #s = :d',
@@ -265,7 +297,8 @@ async function deliver(runId, volunteer) {
         endRun(run, 'DONE'),
         unlock(run),
       ]);
-      await note('ok', `${run.volunteer} delivered ${bundle.qty} ${bundle.type} to ${shelter.name}`);
+      const extra = bundle.qty - had > 0 ? ` (${bundle.qty - had} more than it needed)` : '';
+      await note('ok', `${run.volunteer} delivered ${bundle.qty} ${bundle.type} to ${shelter.name}${extra}`);
       return;
     } catch (e) {
       if (failedAt(e, 2)) fail('NOT_FOUND', 404, 'That run is not active.');
@@ -281,7 +314,7 @@ async function reroute(runId, volunteer) {
   const type = (world.bundles.find(b => b.id === run.bundleId) || {}).type;
   const alt = suggest(world, type, run.shelterId ?? 0, run.id);
   if (!alt) fail('NO_ALT', 409, 'No other shelter needs this right now.');
-  await updateRun(run.id, 'SET #sh = :sh REMOVE #al', { '#sh': 'shelterId', '#al': 'alert' }, { ':sh': alt.id });
+  await updateRun(run.id, 'SET #sh = :sh, needV = :nv REMOVE #al', { '#sh': 'shelterId', '#al': 'alert' }, { ':sh': alt.id, ':nv': ver(alt, type) });
   await note('info', `${run.volunteer} re-routed to ${alt.name}`);
 }
 
@@ -319,9 +352,11 @@ async function setNeed(shelterId, type, qty) {
   const s = id && await get('shelters', { id });
   if (!s) fail('NOT_FOUND', 404, 'No such shelter.');
   await db().send(new UpdateCommand({
-    TableName: tbl('shelters'), Key: { id }, UpdateExpression: 'SET #n.#t.#q = :q, #n.#t.#o = :o',
-    ExpressionAttributeNames: { '#n': 'needs', '#t': type, '#q': 'qty', '#o': 'original' },
-    ExpressionAttributeValues: { ':q': n, ':o': Math.max(s.needs[type].original, n) },
+    // Every coordinator edit moves the need's version, so runs routed before it can tell at delivery.
+    TableName: tbl('shelters'), Key: { id },
+    UpdateExpression: 'SET #n.#t.#q = :q, #n.#t.#o = :o, #n.#t.#v = if_not_exists(#n.#t.#v, :zero) + :one',
+    ExpressionAttributeNames: { '#n': 'needs', '#t': type, '#q': 'qty', '#o': 'original', '#v': 'v' },
+    ExpressionAttributeValues: { ':q': n, ':o': Math.max(s.needs[type].original, n), ':zero': 0, ':one': 1 },
   }));
   await note('info', `Coordinator set ${s.name} ${type} need to ${n}`);
 }
@@ -378,7 +413,7 @@ async function reset() {
 }
 
 module.exports = {
-  AppError, TYPES, region, note, snapshot, shelters, recheck, seedIfEmpty, reset,
+  AppError, TYPES, region, note, rev, getWeather, saveWeather, snapshot, shelters, recheck, seedIfEmpty, reset,
   claim, deliver, reroute, release, addBundle, setNeed, addShelter,
   suggest, remaining, // exported for tests of the routing rule
 };
