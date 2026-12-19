@@ -174,6 +174,8 @@ export class BlanketRunStack extends cdk.Stack {
     // Deploy on push: GitHub Actions in this repository signs in to AWS with OpenID Connect (no stored keys) and
     // may only use CDK's own deploy roles and publish to this Amplify app. Off unless -c githubRepo=owner/name.
     const repo = this.node.tryGetContext('githubRepo') || process.env.GITHUB_REPO;
+    // githubRepoIds: "<owner id>/<repository id>" from api.github.com/repos/<owner>/<name> (owner.id and id).
+    const ids = String(this.node.tryGetContext('githubRepoIds') || '*/*').split('/');
     if (repo) {
       const github = new iam.OpenIdConnectProvider(this, 'GitHubOidc', {
         url: 'https://token.actions.githubusercontent.com', clientIds: ['sts.amazonaws.com'],
@@ -183,7 +185,11 @@ export class BlanketRunStack extends cdk.Stack {
         maxSessionDuration: cdk.Duration.hours(1),
         assumedBy: new iam.WebIdentityPrincipal(github.openIdConnectProviderArn, {
           StringEquals: { 'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com' },
-          StringLike: { 'token.actions.githubusercontent.com:sub': `repo:${repo}:ref:refs/heads/main` },
+          // Repositories made after July 2026 put the owner and repository IDs in the subject (owner@id/repo@id).
+          StringLike: { 'token.actions.githubusercontent.com:sub': [
+            `repo:${repo}:ref:refs/heads/main`,
+            `repo:${repo.split('/')[0]}@${ids[0]}/${repo.split('/')[1]}@${ids[1]}:ref:refs/heads/main`,
+          ] },
         }),
       });
       deployer.addToPolicy(new iam.PolicyStatement({
