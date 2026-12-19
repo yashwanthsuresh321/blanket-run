@@ -97,7 +97,7 @@ async function race(bundleId, { count, names } = {}) {
   const t0 = Date.now();
   const results = await Promise.all(list.map(async (name, i) => {
     const who = { name, id: `demo:${name}:${t0}:${i}` };
-    try { const { runId } = await store.claim(bundleId, who); return { name, outcome: 'won', runId, who }; }
+    try { const { runId } = await store.claim(bundleId, who, { all: true }); return { name, outcome: 'won', runId, who }; }
     catch (e) { return { name, outcome: e.code === 'ALREADY_CLAIMED' ? 'lost' : 'error', code: e.code || 'SERVER', error: e.code ? e.message : 'Something went wrong' }; }
   }));
   const ms = Date.now() - t0;
@@ -127,13 +127,14 @@ const ROUTES = [
   ['GET', '/state', 'any', () => state()],
   ['GET', '/rev', 'any', async () => ({ rev: await store.rev() })],
   // Volunteer: claim a bundle. Only one caller can flip it from AVAILABLE to CLAIMED.
-  ['POST', '/bundles/:id/claim', 'volunteer', change((p, b, u) => store.claim(p.id, u))],
+  ['POST', '/bundles/:id/claim', 'volunteer', change((p, b, u) => store.claim(p.id, u, { qty: b && b.qty }))],
   // Volunteer: finish, change course, or give back their own run
   ['POST', '/runs/:id/deliver', 'volunteer', change((p, b, u) => store.deliver(p.id, u, { confirm: b.confirm === true }))],
   ['POST', '/runs/:id/reroute', 'volunteer', change((p, b, u) => store.reroute(p.id, u))],
   ['POST', '/runs/:id/release', 'volunteer', change((p, b, u) => store.release(p.id, u))],
   // Coordinator: log a donation, change what a shelter needs, add a shelter
-  ['POST', '/bundles', 'coordinator', change((_, b, u) => store.addBundle(b, u))],
+  ['POST', '/bundles', 'coordinator', change((_, b, u) => store.addDonation(b, u))],
+  ['PUT', '/places', 'coordinator', change((_, b, u) => store.setPlace(b, u))],
   ['PUT', '/shelters/:id/needs', 'coordinator', change((p, b, u) => store.setNeed(p.id, b.type, b.qty, u))],
   ['POST', '/shelters', 'coordinator', change((_, b, u) => store.addShelter(b, u))],
   // Coordinator: the full history, newest first (?before=<id>&limit=<n> for older pages)

@@ -42,6 +42,11 @@
   .duel-card b { display: block; font-size: 1.0625rem; }
   .duel-card span { font-size: .9375rem; color: var(--mute); }
   .locrow { display: flex; align-items: center; gap: 10px; font-size: .9375rem; color: var(--mute); }
+  .pickmap { height: 200px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; z-index: 0; }
+  .pickmap .leaflet-container { cursor: crosshair; }
+  .placeless { padding: 0 20px 14px; font-size: .9375rem; color: var(--mute); }
+  .placeless button { font-weight: 600; color: var(--night); text-decoration: underline; text-underline-offset: 3px; margin-right: 10px; }
+  .placeless button[aria-pressed="true"] { color: var(--gold-deep); }
 </style>
 <script>
 tailwind.config = { theme: { extend: {
@@ -338,23 +343,34 @@ tailwind.config = { theme: { extend: {
       </div>
       <fieldset>
         <legend class="flabel">What came in</legend>
-        <div class="choice">
-          <label><input type="radio" name="type" value="blankets" checked><span><i data-lucide="bed-double"></i>Blankets</span></label>
-          <label><input type="radio" name="type" value="jackets"><span><i data-lucide="shirt"></i>Jackets</span></label>
+        <p class="text-mute text-[.9375rem] -mt-1 mb-3">Fill in one or both. They are added to what is already waiting there.</p>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="dBlankets" class="flex items-center gap-2 font-semibold mb-1.5"><i data-lucide="bed-double" class="w-4 h-4"></i>Blankets</label>
+            <div class="stepper">
+              <button type="button" data-act="bump" data-for="dBlankets" data-step="-1" aria-label="One blanket fewer"><i data-lucide="minus"></i></button>
+              <input id="dBlankets" name="blankets" type="number" min="0" max="500" value="0" inputmode="numeric">
+              <button type="button" data-act="bump" data-for="dBlankets" data-step="1" aria-label="One blanket more"><i data-lucide="plus"></i></button>
+            </div>
+          </div>
+          <div>
+            <label for="dJackets" class="flex items-center gap-2 font-semibold mb-1.5"><i data-lucide="shirt" class="w-4 h-4"></i>Jackets</label>
+            <div class="stepper">
+              <button type="button" data-act="bump" data-for="dJackets" data-step="-1" aria-label="One jacket fewer"><i data-lucide="minus"></i></button>
+              <input id="dJackets" name="jackets" type="number" min="0" max="500" value="0" inputmode="numeric">
+              <button type="button" data-act="bump" data-for="dJackets" data-step="1" aria-label="One jacket more"><i data-lucide="plus"></i></button>
+            </div>
+          </div>
         </div>
       </fieldset>
       <div>
-        <label for="dQty" class="flabel">How many</label>
-        <div class="stepper stepper-lg">
-          <button type="button" data-act="bump" data-for="dQty" data-step="-1" aria-label="One fewer"><i data-lucide="minus"></i></button>
-          <input id="dQty" name="qty" type="number" min="1" max="500" required value="10" inputmode="numeric">
-          <button type="button" data-act="bump" data-for="dQty" data-step="1" aria-label="One more"><i data-lucide="plus"></i></button>
-        </div>
+        <span class="flabel">Where it is</span>
+        <div class="locrow mb-2"><input type="hidden" name="lat"><input type="hidden" name="lon">
+          <button type="button" data-act="locate" class="btn btn-line btn-sm"><i data-lucide="locate-fixed"></i>Use my location</button>
+          <span data-locnote>Or tap the map. A place logged before keeps its spot.</span></div>
+        <div class="pickmap" data-pickmap></div>
       </div>
-      <div class="locrow"><input type="hidden" name="lat"><input type="hidden" name="lon">
-        <button type="button" data-act="locate" class="btn btn-line btn-sm"><i data-lucide="locate-fixed"></i>Use my location</button>
-        <span data-locnote>Optional. A place logged before keeps its spot on the map.</span></div>
-      <button class="btn btn-gold w-full py-3">Add bundle</button>
+      <button class="btn btn-gold w-full py-3">Log donation</button>
     </form>
   </div>
 </dialog>
@@ -382,7 +398,8 @@ tailwind.config = { theme: { extend: {
       </label>
       <div class="locrow"><input type="hidden" name="lat"><input type="hidden" name="lon">
         <button type="button" data-act="locate" class="btn btn-line btn-sm"><i data-lucide="locate-fixed"></i>Use my location</button>
-        <span data-locnote>Optional. Puts the shelter on the map.</span></div>
+        <span data-locnote>Or tap the map to put the shelter on it.</span></div>
+      <div class="pickmap" data-pickmap></div>
       <button class="btn btn-night w-full py-3">Add shelter</button>
     </form>
   </div>
@@ -799,15 +816,16 @@ function volunteerView() {
   const points = [...new Set(open.map(b => b.point))];
   const hint = !me ? (AUTH ? 'Sign in above to claim one.' : 'Add your name above to claim one.')
     : mine ? 'Finish your run to claim another.'
-    : "Tap Claim and it's yours. If two people tap at once, the first tap wins.";
+    : "Claim takes what the neediest shelter still needs, up to what is waiting. If two people claim the last of it at once, the first one wins.";
   const row = b => {
     const free = b.status === 'AVAILABLE';
+    const n = takeQty(b);
     const right = free
-      ? `<button data-act="claim" data-id="${b.id}" class="btn btn-night btn-sm" ${canClaim ? '' : 'disabled'} aria-label="Claim ${b.qty} ${LABEL[b.type]} at ${esc(b.point)}">Claim</button>`
+      ? `<button data-act="claim" data-id="${b.id}" data-qty="${n}" class="btn btn-night btn-sm" ${canClaim ? '' : 'disabled'} aria-label="Claim ${n} ${LABEL[b.type]} at ${esc(b.point)}">${n < b.qty ? `Claim ${n}` : 'Claim'}</button>`
       : `<span class="text-[.9375rem]">${isMine(b.claimedById, b.claimed_by) ? 'Your run' : 'With ' + esc(b.claimed_by)}</span>`;
     return `<li class="prow ${free ? '' : 'is-taken'} ${isNew('b' + b.id) ? 'is-new' : ''}">
       <span class="picon"><i data-lucide="${ICON[b.type]}"></i></span>
-      <span class="flex-1"><b class="num">${b.qty}</b> ${LABEL[b.type]}</span>${right}</li>`;
+      <span class="flex-1"><b class="num">${b.qty}</b> ${LABEL[b.type]}${free ? ' waiting' : ' on the road'}</span>${right}</li>`;
   };
   const groups = points.map(p => {
     const items = open.filter(b => b.point === p).sort((x, y) => (x.status !== 'AVAILABLE') - (y.status !== 'AVAILABLE'));
@@ -947,11 +965,35 @@ const fmtKm = d => d == null ? '' : d < 1 ? `${Math.round(d * 1000 / 50) * 50} m
 const pointAt = p => S.bundles.find(b => b.point === p && b.lat != null);
 const shelterAt = id => S.shelters.find(s => s.id === id && s.lat != null);
 const runKm = r => km(pointAt(r.point), shelterAt(r.shelterId));
-let mapEl = null, map = null, mapLayer = null, mapFitKey = null;
+let mapEl = null, map = null, mapLayer = null, mapFitKey = null, pinning = null;
+const TILES = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', ATTR = '&copy; OpenStreetMap contributors';
+// How many to take with one tap on Claim: what the neediest shelter still needs (after what is already on the
+// way), up to what is waiting. The server works it out the same way; this is the number on the button.
+function takeQty(b) {
+  const rem = Math.max(0, ...S.shelters.map(s => s.needs[b.type].qty - s.needs[b.type].onTheWay));
+  return rem > 0 ? Math.min(b.qty, rem) : b.qty;
+}
+// Places with no spot on the map yet: a route to or from them cannot be drawn.
+function placeless() {
+  const pts = [...new Set(S.bundles.filter(b => b.lat == null).map(b => b.point))].map(p => ({ key: 'p:' + p, kind: 'point', name: p, label: p }));
+  const shs = S.shelters.filter(s => s.lat == null).map(s => ({ key: 's:' + s.id, kind: 'shelter', id: s.id, label: s.name }));
+  return [...pts, ...shs];
+}
 function mapPanel(title, sub) {
+  let extra = '';
+  const mine = role === 'volunteer' ? myRun() : null;
+  if (mine) {
+    const missing = [!pointAt(mine.point) && mine.point, mine.shelterId != null && !shelterAt(mine.shelterId) && mine.shelterName].filter(Boolean);
+    if (missing.length) extra = `<p class="placeless">Your route can't be drawn yet: ${missing.map(esc).join(' and ')} ${missing.length > 1 ? 'have' : 'has'} no spot on the map. A coordinator can place ${missing.length > 1 ? 'them' : 'it'}.</p>`;
+  } else if (role === 'coordinator' && isCoordinator()) {
+    const list = placeless();
+    if (list.length) extra = `<p class="placeless">${pinning ? `Tap the map where <b>${esc(list.find(x => x.key === pinning.key)?.label || '')}</b> is.` : 'Not on the map yet. Pick one, then tap the map:'}<br>
+      ${list.map(x => `<button type="button" data-act="pin" data-key="${esc(x.key)}" data-kind="${x.kind}" data-id="${x.id || ''}" data-name="${esc(x.name || '')}" aria-pressed="${pinning && pinning.key === x.key}">${esc(x.label)}</button>`).join('')}</p>`;
+    else pinning = null;
+  }
   return `<section class="panel"><div class="panel-head"><h2>${title}</h2><p>${sub}</p></div>
     <div class="maplegend"><span><i style="background:#F4A51C"></i>Pickups</span><span><i style="background:#17213A"></i>Shelters</span><span><i style="background:#2F7A57"></i>On the road</span></div>
-    <div id="mapSlot"></div></section>`;
+    ${extra}<div id="mapSlot"></div></section>`;
 }
 function syncMap() {
   const slot = $('#mapSlot');
@@ -960,9 +1002,17 @@ function syncMap() {
     mapEl = document.createElement('div'); mapEl.className = 'mapbox';
     slot.appendChild(mapEl);
     map = L.map(mapEl, { scrollWheelZoom: false }).setView([28.63, 77.22], 12);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+    L.tileLayer(TILES, { maxZoom: 18, attribution: ATTR }).addTo(map);
     mapLayer = L.layerGroup().addTo(map);
+    map.on('click', async e => {
+      if (!pinning || role !== 'coordinator') return;
+      const p = pinning; pinning = null;
+      const r = await api('PUT', '/places', { kind: p.kind, id: p.id, name: p.name, lat: +e.latlng.lat.toFixed(5), lon: +e.latlng.lng.toFixed(5) });
+      if (r) say('Placed on the map.');
+      await load();
+    });
   } else slot.appendChild(mapEl);
+  mapEl.style.cursor = pinning ? 'crosshair' : '';
   setTimeout(() => map.invalidateSize(), 0);
   mapLayer.clearLayers();
   const pts = new Map();
@@ -988,26 +1038,62 @@ function syncMap() {
     const a = pointAt(r.point), b = shelterAt(r.shelterId);
     if (!a || !b) continue;
     const isMe = mine && mine.id === r.id;
-    L.polyline([[a.lat, a.lon], [b.lat, b.lon]], { color: isMe ? '#F4A51C' : '#2F7A57', weight: isMe ? 5 : 3, dashArray: isMe ? null : '6 6' })
+    L.polyline([[a.lat, a.lon], [b.lat, b.lon]], { color: isMe ? '#F4A51C' : '#2F7A57', weight: isMe ? 6 : 3, dashArray: isMe ? null : '6 6' })
       .bindPopup(`${esc(r.volunteer)}: ${r.qty} ${LABEL[r.type]}<br>${esc(r.point)} → ${esc(r.shelterName)} (${fmtKm(runKm(r))})`).addTo(mapLayer);
+    if (isMe) {
+      L.marker([a.lat, a.lon], { title: 'Pick up here' }).bindTooltip('Pick up: ' + esc(r.point), { permanent: true, direction: 'top' }).addTo(mapLayer);
+      L.marker([b.lat, b.lon], { title: 'Drop off here' }).bindTooltip('Drop off: ' + esc(r.shelterName), { permanent: true, direction: 'top' }).addTo(mapLayer);
+    }
   }
   // Fit to everything once, then to my route when I get one; after that leave the view to the person.
   const target = mine && pointAt(mine.point) && shelterAt(mine.shelterId)
     ? [[pointAt(mine.point).lat, pointAt(mine.point).lon], [shelterAt(mine.shelterId).lat, shelterAt(mine.shelterId).lon]] : all;
-  const key = mine ? 'run' + mine.id + ':' + mine.shelterId : 'all';
-  if (target.length && key !== mapFitKey) { mapFitKey = key; map.fitBounds(target, { padding: [30, 30], maxZoom: 15 }); }
+  const key = mine && target !== all ? 'run' + mine.id + ':' + mine.shelterId : 'all';
+  if (target.length && key !== mapFitKey) { mapFitKey = key; map.fitBounds(target, { padding: [40, 40], maxZoom: 15 }); }
+}
+// The small map in the donation and shelter forms: tap to set where the place is. Known places are shown faintly.
+const pickers = new WeakMap();
+function pickMap(el) {
+  if (!window.L) return;
+  let p = pickers.get(el);
+  if (!p) {
+    const m = L.map(el, { scrollWheelZoom: false }).setView([28.63, 77.22], 11);
+    L.tileLayer(TILES, { maxZoom: 18, attribution: ATTR }).addTo(m);
+    p = { m, known: L.layerGroup().addTo(m), pin: null };
+    m.on('click', e => setPin(el.closest('form'), e.latlng.lat, e.latlng.lng, 'Pinned where you tapped.'));
+    pickers.set(el, p);
+  }
+  p.m.invalidateSize();
+  p.known.clearLayers();
+  const spots = [];
+  for (const b of S.bundles) if (b.lat != null) spots.push([b.lat, b.lon, b.point]);
+  for (const s of S.shelters) if (s.lat != null) spots.push([s.lat, s.lon, s.name]);
+  for (const [la, lo, nm] of spots) L.circleMarker([la, lo], { radius: 5, color: '#5A6378', weight: 1, fillOpacity: .4 }).bindTooltip(esc(nm)).addTo(p.known);
+  if (!p.pin && spots.length) p.m.fitBounds(spots.map(s => [s[0], s[1]]), { padding: [20, 20], maxZoom: 14 });
+}
+function setPin(f, lat, lon, msg) {
+  const el = f.querySelector('[data-pickmap]'), p = el && pickers.get(el);
+  f.elements.lat.value = (+lat).toFixed(5); f.elements.lon.value = (+lon).toFixed(5);
+  f.querySelector('[data-locnote]').textContent = msg;
+  if (p) {
+    if (p.pin) p.pin.setLatLng([lat, lon]); else p.pin = L.marker([lat, lon]).addTo(p.m);
+    p.m.setView([lat, lon], Math.max(p.m.getZoom(), 14));
+  }
+}
+function resetForm(f) {
+  f.reset();
+  f.elements.lat.value = ''; f.elements.lon.value = '';
+  const el = f.querySelector('[data-pickmap]'), p = el && pickers.get(el);
+  if (p && p.pin) { p.pin.remove(); p.pin = null; }
 }
 // "Use my location" in the donation and shelter forms.
 function locate(btn) {
   const f = btn.closest('form'), note = f.querySelector('[data-locnote]');
-  if (!navigator.geolocation) { note.textContent = 'This browser cannot share a location.'; return; }
+  if (!navigator.geolocation) { note.textContent = 'This browser cannot share a location. Tap the map instead.'; return; }
   note.textContent = 'Finding you…';
-  navigator.geolocation.getCurrentPosition(p => {
-    f.elements.lat.value = p.coords.latitude.toFixed(5); f.elements.lon.value = p.coords.longitude.toFixed(5);
-    note.textContent = `Pinned at ${p.coords.latitude.toFixed(4)}, ${p.coords.longitude.toFixed(4)}.`;
-  }, () => { note.textContent = 'Location not shared. It will go on the map without it if the place is known.'; }, { timeout: 10000 });
+  navigator.geolocation.getCurrentPosition(p => setPin(f, p.coords.latitude, p.coords.longitude, 'Pinned at your location.'),
+    () => { note.textContent = 'Location not shared. Tap the map instead.'; }, { timeout: 10000 });
 }
-
 // ---------- claim deadline ----------
 function deadline(r) {
   if (!r.expiresAt) return '';
@@ -1215,7 +1301,7 @@ document.addEventListener('click', async e => {
   const { act, id } = el.dataset, v = { volunteer: name.trim() };
   if (act === 'claim') {
     const box = el.getBoundingClientRect();
-    const r = await api('POST', `/bundles/${id}/claim`, v);
+    const r = await api('POST', `/bundles/${id}/claim`, { ...v, qty: +el.dataset.qty || undefined });
     if (r) { spark(box.left + box.width / 2, box.top + box.height / 2); lastDone = null; wantTicket = true; await load(); }
   }
   else if (act === 'reroute') { const r = await api('POST', `/runs/${id}/reroute`, v); if (r) { needChange = null; say(`Re-routed. Head to ${el.dataset.alt}.`); await load(); } }
@@ -1233,6 +1319,8 @@ document.addEventListener('click', async e => {
     if (el.dataset.dlg === 'dlgDemo') { lastRaceKey = null; syncRace(); }
     if (el.dataset.dlg === 'dlgAudit') loadAudit(false);
     $('#' + el.dataset.dlg).showModal();
+    const pm = $('#' + el.dataset.dlg).querySelector('[data-pickmap]');
+    if (pm) setTimeout(() => pickMap(pm), 50);
   }
   else if (act === 'wx-check') { el.disabled = true; const r = await api('POST', '/weather/check'); if (r) say('Forecast updated.'); }
   else if (act === 'wx-sim') { const v = el.dataset.v; await api('POST', '/weather/simulate', { lowC: v === '' ? null : +v }); }
@@ -1240,6 +1328,7 @@ document.addEventListener('click', async e => {
   else if (act === 'signout') signOut();
   else if (act === 'authmode') { authMode = el.dataset.v; pendingRender = false; $('#main').innerHTML = volunteerView(); lucide.createIcons(); syncMap(); }
   else if (act === 'locate') locate(el);
+  else if (act === 'pin') { pinning = pinning && pinning.key === el.dataset.key ? null : { key: el.dataset.key, kind: el.dataset.kind, id: el.dataset.id, name: el.dataset.name }; syncMap(); }
   else if (act === 'duel') duel();
   else if (act === 'audit-more') loadAudit(true);
   else if (act === 'audit-csv') auditCsv();
@@ -1272,14 +1361,19 @@ document.addEventListener('submit', async e => {
     return render();
   }
   if (f.id === 'donateForm') {
+    const b = +d.blankets || 0, j = +d.jackets || 0;
+    if (!b && !j) { say('Enter how many blankets or jackets came in.', 'bad'); return; }
     const r = await api('POST', '/bundles', d);
-    if (r) { say(`Added ${d.qty} ${d.type} at ${d.point.trim()}.`); f.reset(); f.closest('dialog').close(); }
+    if (r) {
+      say(`Logged ${[b && b + ' blankets', j && j + ' jackets'].filter(Boolean).join(' and ')} at ${d.point.trim()}.`);
+      resetForm(f); f.closest('dialog').close();
+    }
   }
   if (f.id === 'raceForm') return race(+d.bundle, Math.min(200, Math.max(2, +d.count || 50)));
   if (f.id === 'shelterForm') {
     d.urgent = !!d.urgent;
     const r = await api('POST', '/shelters', d);
-    if (r) { say(`Added ${d.name.trim()}.`); f.reset(); f.closest('dialog').close(); }
+    if (r) { say(`Added ${d.name.trim()}.`); resetForm(f); f.closest('dialog').close(); }
   }
   if (pendingRender) render();
 });

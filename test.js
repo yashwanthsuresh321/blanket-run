@@ -215,6 +215,33 @@ const deleteTables = () => Promise.allSettled(Object.keys(TABLES).map(t => ddb.s
     assert.strictEqual((await core.dispatch('POST', `/runs/${vee.id}/release`, {}, vol)).status, 200);
     console.log('ok  roles: open reads, signed-in volunteers, coordinator-only actions; runs belong to accounts');
 
+    // 16. Stock per collection point: donations of one type add up; one donation can bring both types;
+    // volunteers take part of the stock; a returned part goes back in.
+    const at = p => (await_s => await_s.bundles.filter(b => b.point === p));
+    assert.strictEqual((await call('POST', '/bundles', { point: 'Depot', jackets: 10 })).status, 200);
+    assert.strictEqual((await call('POST', '/bundles', { point: 'Depot', blankets: 4, jackets: 10 })).status, 200);
+    assert.strictEqual((await call('POST', '/bundles', { point: 'Depot', blankets: 0, jackets: 0 })).status, 400);
+    let depot = at('Depot')(await state());
+    const jl = depot.filter(b => b.type === 'jackets' && b.status === 'AVAILABLE');
+    assert.strictEqual(jl.length, 1, 'one jackets line at the place');
+    assert.strictEqual(jl[0].qty, 20, '10 + 10 jackets shown as 20');
+    assert.strictEqual(depot.find(b => b.type === 'blankets').qty, 4);
+    assert.strictEqual((await call('POST', `/bundles/${jl[0].id}/claim`, { volunteer: 'Part', qty: 6 })).status, 200);
+    depot = at('Depot')(await state());
+    assert.strictEqual(depot.find(b => b.type === 'jackets' && b.status === 'AVAILABLE').qty, 14, 'taking 6 leaves 14 waiting');
+    const part = (await state()).runs.find(r => r.volunteer === 'Part');
+    assert.strictEqual(part.qty, 6);
+    assert.strictEqual((await call('POST', `/bundles/${jl[0].id}/claim`, { volunteer: 'Greedy', qty: 15 })).status, 409, 'cannot take more than is left');
+    await call('POST', `/runs/${part.id}/release`, { volunteer: 'Part' });
+    depot = at('Depot')(await state());
+    assert.deepStrictEqual(depot.filter(b => b.type === 'jackets').map(b => [b.qty, b.status]), [[20, 'AVAILABLE']], 'returned jackets go back into the line');
+    // Two volunteers take 12 each from 20 at the same moment: only one can.
+    const pair = await Promise.all(['P1', 'P2'].map(n => call('POST', `/bundles/${jl[0].id}/claim`, { volunteer: n, qty: 12 })));
+    assert.deepStrictEqual(pair.map(r => r.status).sort(), [200, 409]);
+    depot = at('Depot')(await state());
+    assert.strictEqual(depot.find(b => b.type === 'jackets' && b.status === 'AVAILABLE').qty, 8, 'stock never counted twice');
+    console.log('ok  stock per place: donations add up, both types at once, partial claims, returns fold back');
+
     console.log('\nAll backend tests passed');
   } finally {
     if (srv) srv.close();

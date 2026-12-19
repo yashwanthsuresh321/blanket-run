@@ -231,6 +231,7 @@ async function expireRuns(at = Date.now()) {
       await transact([endRun(run, 'EXPIRED'), backToPool(run), unlock(run)]);
     } catch (e) { if (failedAt(e, 0)) continue; throw e; }   // delivered or returned in the meantime
     n++;
+    await refold(run.bundleId);
     await note('alert', `${run.volunteer}'s claim on bundle #${run.bundleId} expired after ${run.minutes || CLAIM_MINUTES()} minutes. It is back in the pool.`,
       { action: 'expire', actor: run.volunteer, actorId: run.volunteerId, runId: run.id, bundleId: run.bundleId, shelterId: run.shelterId });
   }
@@ -246,7 +247,7 @@ async function snapshot() {
   const delivered = world.bundles.filter(b => b.status === 'DELIVERED');
   const loc = o => (validLatLon(o.lat, o.lon) ? { lat: o.lat, lon: o.lon } : { lat: null, lon: null });
   return {
-    bundles: world.bundles.filter(b => b.status !== 'DELIVERED').sort((a, b) => a.id - b.id)
+    bundles: world.bundles.filter(b => b.status === 'AVAILABLE' || b.status === 'CLAIMED').sort((a, b) => a.id - b.id)
       .map(b => ({ id: b.id, point: b.point, type: b.type, qty: b.qty, status: b.status,
         claimed_by: b.claimedBy ?? null, claimedById: b.claimedById ?? null, ...loc(b) })),
     delivered: { q: delivered.reduce((n, b) => n + b.qty, 0), n: delivered.length },
@@ -269,11 +270,52 @@ async function snapshot() {
 }
 const shelters = async () => (await scanAll('shelters')).sort((a, b) => a.id - b.id);
 
+// ---------- stock at a collection point ----------
+// A collection point holds one stock line per type: what is waiting there. A new donation adds to it; a volunteer
+// takes part of it (or all of it) as their own bundle; a returned or expired bundle goes back into it.
+// consolidate() folds every waiting line of one place and type into the oldest one. Each fold is a transaction
+// conditioned on the line still waiting with the quantity we read, so a claim made at the same moment wins and
+// the fold is tried again on the next change.
+async function consolidate(point, type) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const lines = (await scanAll('bundles', {
+      FilterExpression: '#s = :a AND point = :p AND #t = :t',
+      ExpressionAttributeNames: { '#s': 'status', '#t': 'type' }, ExpressionAttributeValues: { ':a': 'AVAILABLE', ':p': point, ':t': type },
+    })).sort((a, b) => a.id - b.id);
+    if (lines.length < 2) return lines[0] || null;
+    const [keep, ...rest] = lines.slice(0, 20);
+    const add = rest.reduce((n, b) => n + b.qty, 0);
+    const cond = b => ({ ConditionExpression: '#s = :a AND qty = :q', ExpressionAttributeNames: { '#s': 'status' },
+      ExpressionAttributeValues: { ':a': 'AVAILABLE', ':q': b.qty } });
+    try {
+      await transact([
+        { Update: { TableName: tbl('bundles'), Key: { id: keep.id }, UpdateExpression: 'SET qty = :n', ...cond(keep),
+          ExpressionAttributeValues: { ':a': 'AVAILABLE', ':q': keep.qty, ':n': keep.qty + add } } },
+        ...rest.map(b => ({ Update: { TableName: tbl('bundles'), Key: { id: b.id }, UpdateExpression: 'SET #s = :m, mergedInto = :k',
+          ...cond(b), ExpressionAttributeValues: { ':a': 'AVAILABLE', ':q': b.qty, ':m': 'MERGED', ':k': keep.id } } })),
+      ]);
+    } catch (e) {
+      if (e.name === 'TransactionCanceledException' || isConflict(e)) { await pause(40 + Math.random() * 80); continue; }
+      throw e;
+    }
+  }
+  return null;
+}
+async function consolidateAll() {
+  const lines = await scanAll('bundles', { FilterExpression: '#s = :a', ExpressionAttributeNames: { '#s': 'status' }, ExpressionAttributeValues: { ':a': 'AVAILABLE' } });
+  const keys = [...new Set(lines.map(b => b.point + '\u0000' + b.type))];
+  for (const k of keys) { const [p, t] = k.split('\u0000'); await consolidate(p, t); }
+}
+
 // ---------- volunteer actions ----------
-async function claim(bundleId, who) {
+// qty: how many to take from the stock line (the page offers what the neediest shelter still needs). Left out: all
+// of it. A qty larger than what is left fails as "too late". all: true takes the whole line or nothing (conflict demo).
+async function claim(bundleId, who, { qty, all = false } = {}) {
   const p = person(who), v = p.name, id = asId(bundleId);
   if (!v) fail('BAD_INPUT', 400, 'Enter your name first.');
   if (!id) fail('NOT_FOUND', 404, 'That bundle no longer exists.');
+  const want = qty == null || qty === '' ? null : parseInt(qty, 10);
+  if (want !== null && !(want > 0)) fail('BAD_INPUT', 400, 'Take at least one.');
   const runId = await nextId('runs');
   const minutes = CLAIM_MINUTES(), expiresAt = new Date(Date.now() + minutes * 60000).toISOString();
   const tooLate = async old => {
@@ -282,41 +324,78 @@ async function claim(bundleId, who) {
       { action: 'claim-rejected', ...by(p), bundleId: id });
     fail('ALREADY_CLAIMED', 409, `Too late. ${old.claimedBy || 'Someone'} claimed it first.`, { broadcast: true });
   };
-  try {
-    // The lock comes first so "finish your current run" wins over "too late", as it always has.
-    await transact([
+  let taken = id;     // the bundle the run carries: the line itself, or a new bundle split off it
+  for (let attempt = 1; ; attempt++) {
+    const line = await get('bundles', { id });
+    if (!line || line.status !== 'AVAILABLE') {
+      if (line && line.status === 'MERGED') fail('ALREADY_CLAIMED', 409, 'That stock was just combined with another donation. Try again.', { broadcast: true });
+      await tooLate(line);
+    }
+    let n = all ? line.qty : want;
+    if (n === null) n = line.qty;
+    if (n > line.qty) {
+      if (all || want !== null) {
+        await note('reject', `${v} tried to take ${n} ${line.type} at ${line.point} but only ${line.qty} were left`, { action: 'claim-rejected', ...by(p), bundleId: id });
+        fail('ALREADY_CLAIMED', 409, `Too late. Only ${line.qty} ${line.type} are left there.`, { broadcast: true });
+      }
+      n = line.qty;
+    }
+    const split = n < line.qty;
+    if (split) taken = await nextId('bundles');
+    const items = [
+      // The lock comes first so "finish your current run" wins over "too late", as it always has.
       { Put: {
         TableName: tbl('meta'), Item: { pk: lockKey(p), runId },
         ConditionExpression: 'attribute_not_exists(#pk)', ExpressionAttributeNames: { '#pk': 'pk' },
       } },
-      { Update: {
-        TableName: tbl('bundles'), Key: { id },
-        UpdateExpression: 'SET #s = :claimed, claimedBy = :v, claimedById = :vid', ConditionExpression: '#s = :available',
-        ExpressionAttributeNames: { '#s': 'status' },
-        ExpressionAttributeValues: { ':claimed': 'CLAIMED', ':available': 'AVAILABLE', ':v': v, ':vid': p.id },
-        ReturnValuesOnConditionCheckFailure: 'ALL_OLD',
-      } },
+      // The stock line, only if it still holds exactly what we read: two claims on one line cannot both count it.
+      split
+        ? { Update: {
+          TableName: tbl('bundles'), Key: { id }, UpdateExpression: 'SET qty = :left',
+          ConditionExpression: '#s = :available AND qty = :seen', ExpressionAttributeNames: { '#s': 'status' },
+          ExpressionAttributeValues: { ':available': 'AVAILABLE', ':seen': line.qty, ':left': line.qty - n },
+          ReturnValuesOnConditionCheckFailure: 'ALL_OLD',
+        } }
+        : { Update: {
+          TableName: tbl('bundles'), Key: { id },
+          UpdateExpression: 'SET #s = :claimed, claimedBy = :v, claimedById = :vid', ConditionExpression: '#s = :available AND qty = :seen',
+          ExpressionAttributeNames: { '#s': 'status' },
+          ExpressionAttributeValues: { ':claimed': 'CLAIMED', ':available': 'AVAILABLE', ':v': v, ':vid': p.id, ':seen': line.qty },
+          ReturnValuesOnConditionCheckFailure: 'ALL_OLD',
+        } },
       { Put: { TableName: tbl('runs'), Item: {
-        id: runId, bundleId: id, volunteer: v, volunteerId: p.id ?? undefined, status: 'ACTIVE', createdAt: now(), expiresAt, minutes,
+        id: runId, bundleId: taken, volunteer: v, volunteerId: p.id ?? undefined, status: 'ACTIVE', createdAt: now(), expiresAt, minutes,
       } } },
-    ]);
-  } catch (e) {
-    if (failedAt(e, 0)) fail('HAS_ACTIVE_RUN', 409, 'Finish your current run before taking another.');
-    if (failedAt(e, 1)) await tooLate(plain(e.CancellationReasons[1].Item));
-    if (isConflict(e)) {                // still colliding after every retry: answer from what the bundle says now
-      const current = await get('bundles', { id });
-      if (!current || current.status !== 'AVAILABLE') await tooLate(current);
-      fail('BUSY', 503, 'Many people are claiming at once. Try again.');
+    ];
+    if (split) items.push({ Put: { TableName: tbl('bundles'), Item: {
+      id: taken, point: line.point, type: line.type, qty: n, status: 'CLAIMED', claimedBy: v, claimedById: p.id ?? undefined,
+      from: id, createdAt: now(), ...(line.lat != null ? { lat: line.lat, lon: line.lon } : {}),
+    } } });
+    try {
+      await transact(items);
+      break;
+    } catch (e) {
+      if (failedAt(e, 0)) fail('HAS_ACTIVE_RUN', 409, 'Finish your current run before taking another.');
+      const old = failedAt(e, 1) ? plain(e.CancellationReasons[1].Item) : null;
+      if (old && old.status !== 'AVAILABLE') await tooLate(old);
+      // Someone took part of this line a moment ago: read it again and take from what is left.
+      if ((old || isConflict(e)) && attempt < 6 && !all) { await pause(20 + Math.random() * 60); continue; }
+      if (old || isConflict(e)) {
+        const current = await get('bundles', { id });
+        if (!current || current.status !== 'AVAILABLE') await tooLate(current);
+        if (all) { await note('reject', ` tried to claim #${id} but someone took from it first`, { action: 'claim-rejected', ...by(p), bundleId: id }); fail('ALREADY_CLAIMED', 409, 'Too late. Someone took from it first.', { broadcast: true }); }
+        fail('BUSY', 503, 'Many people are claiming at once. Try again.');
+      }
+      throw e;
     }
-    throw e;
   }
   // Won. Pick the destination now that the bundle is ours.
   const world = await loadWorld();
-  const bundle = world.bundles.find(b => b.id === id);
+  const bundle = world.bundles.find(b => b.id === taken);
   const dest = suggest(world, bundle.type, 0, runId);
   if (dest) await updateRun(runId, 'SET #sh = :sh, needV = :nv', { '#sh': 'shelterId' }, { ':sh': dest.id, ':nv': ver(dest, bundle.type) });
   await note('ok', `${v} claimed #${id} (${bundle.qty} ${bundle.type}) → ${dest ? dest.name : 'no shelter needs this yet'}`,
-    { action: 'claim', ...by(p), bundleId: id, runId, shelterId: dest ? dest.id : undefined });
+    { action: 'claim', ...by(p), bundleId: taken, runId, shelterId: dest ? dest.id : undefined });
   return { runId, expiresAt };
 }
 
@@ -337,6 +416,8 @@ const backToPool = run => ({ Update: {
   TableName: tbl('bundles'), Key: { id: run.bundleId }, UpdateExpression: 'SET #s = :a REMOVE claimedBy, claimedById',
   ExpressionAttributeNames: { '#s': 'status' }, ExpressionAttributeValues: { ':a': 'AVAILABLE' },
 } });
+// A returned bundle goes back into its collection point's stock line.
+async function refold(bundleId) { const b = await get('bundles', { id: bundleId }); if (b) await consolidate(b.point, b.type); }
 const unlock = run => ({ Delete: { TableName: tbl('meta'), Key: { pk: lockKey({ id: run.volunteerId, name: run.volunteer }) } } });
 
 // confirm: the volunteer has seen that the need shrank and is delivering anyway (they are already there).
@@ -405,6 +486,7 @@ async function release(runId, who) {
     if (failedAt(e, 0)) fail('NOT_FOUND', 404, 'That run is not active.');
     throw e;
   }
+  await refold(run.bundleId);
   await note('info', `${run.volunteer} returned bundle #${run.bundleId} to the pool`,
     { action: 'release', actor: run.volunteer, actorId: run.volunteerId, bundleId: run.bundleId, runId: run.id });
 }
@@ -419,8 +501,42 @@ async function addBundle({ point, type, qty, lat, lon }, who) {
   if (at) await savePlace(place, at.lat, at.lon); else at = await placeOf(place);
   const id = await nextId('bundles');
   await db().send(new PutCommand({ TableName: tbl('bundles'), Item: { id, point: place, type, qty: n, status: 'AVAILABLE', createdAt: now(), ...(at || {}) } }));
-  await note('info', `New bundle #${id}: ${n} ${type} at ${place}`, { action: 'add-bundle', ...by(person(who)), bundleId: id, to: n });
-  return { id };
+  const line = await consolidate(place, type);
+  await note('info', `Donation: ${n} ${type} at ${place}${line && line.id !== id ? ` (now ${line.qty + n} waiting there)` : ''}`,
+    { action: 'add-bundle', ...by(person(who)), bundleId: line ? line.id : id, to: n });
+  return { id: line ? line.id : id };
+}
+
+// One donation can bring both types: { point, blankets, jackets } (either may be 0), or the older { type, qty }.
+async function addDonation(body, who) {
+  if (body.type) return { ids: [(await addBundle(body, who)).id] };
+  const counts = TYPES.map(t => [t, parseInt(body[t], 10) || 0]).filter(([, n]) => n);
+  if (!counts.length) fail('BAD_INPUT', 400, 'Enter how many blankets or jackets came in.');
+  if (counts.some(([, n]) => !(n > 0 && n <= 500))) fail('BAD_INPUT', 400, 'Each quantity must be from 1 to 500.');
+  const ids = [];
+  for (const [type, qty] of counts) ids.push((await addBundle({ ...body, type, qty }, who)).id);
+  return { ids };
+}
+
+// Put a collection point or a shelter on the map (or move it). kind: 'point' (by name) or 'shelter' (by id).
+async function setPlace({ kind, id, name, lat, lon }, who) {
+  const la = Number(lat), lo = Number(lon);
+  if (lat == null || lat === '' || !validLatLon(la, lo)) fail('BAD_INPUT', 400, 'Pick a spot on the map.');
+  if (kind === 'shelter') {
+    const sid = asId(id), s = sid && await get('shelters', { id: sid });
+    if (!s) fail('NOT_FOUND', 404, 'No such shelter.');
+    await db().send(new UpdateCommand({ TableName: tbl('shelters'), Key: { id: sid }, UpdateExpression: 'SET lat = :a, lon = :o',
+      ExpressionAttributeValues: { ':a': la, ':o': lo } }));
+    await note('info', `${s.name} placed on the map`, { action: 'place', ...by(person(who)), shelterId: sid });
+    return;
+  }
+  const place = String(name || '').trim().slice(0, 40);
+  const lines = place && await scanAll('bundles', { FilterExpression: 'point = :p', ExpressionAttributeValues: { ':p': place } });
+  if (!place || !lines.length) fail('NOT_FOUND', 404, 'No collection point by that name.');
+  await savePlace(place, la, lo);
+  for (const b of lines) await db().send(new UpdateCommand({ TableName: tbl('bundles'), Key: { id: b.id }, UpdateExpression: 'SET lat = :a, lon = :o',
+    ExpressionAttributeValues: { ':a': la, ':o': lo } }));
+  await note('info', `${place} placed on the map`, { action: 'place', ...by(person(who)) });
 }
 
 async function setNeed(shelterId, type, qty, who) {
@@ -502,6 +618,6 @@ async function reset(who) {
 
 module.exports = {
   AppError, TYPES, region, note, rev, audit, getWeather, saveWeather, snapshot, shelters, recheck, expireRuns, seedIfEmpty, reset,
-  claim, deliver, reroute, release, addBundle, setNeed, addShelter,
+  claim, deliver, reroute, release, addBundle, addDonation, setPlace, setNeed, addShelter, consolidate, consolidateAll,
   suggest, remaining, // exported for tests of the routing rule
 };
