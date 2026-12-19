@@ -289,42 +289,108 @@ tailwind.config = { theme: { extend: {
   .spark i { position: absolute; left: -1.5px; top: 0; width: 3px; height: 9px; border-radius: 3px; background: var(--gold); transform-origin: 50% 0; animation: spark .55s var(--ease) forwards; }
   @keyframes spark { from { transform: rotate(var(--a)) translateY(-8px); opacity: 1; } to { transform: rotate(var(--a)) translateY(-26px) scaleY(.3); opacity: 0; } }
 
+  /* ---- Header, bands and toasts (Stitch design, 2026-12) ---- */
+  .appbar { position: sticky; top: 0; z-index: 40; background: rgba(236,239,244,.94); backdrop-filter: saturate(1.4) blur(8px); border-bottom: 1px solid var(--line); }
+  .appbar-in { max-width: 1200px; margin: 0 auto; padding: 8px 24px; min-height: 68px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; }
+  .brand-mark { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 12px; background: var(--night); }
+  .brand-text { display: flex; flex-direction: column; gap: 2px; }
+  .brand-name { font-weight: 600; font-size: 18px; line-height: 22px; }
+  .live { font-size: 12px; font-weight: 600; line-height: 16px; gap: 5px; }
+  .appbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+  .seg { min-height: 44px; padding: 4px; }
+  .seg-thumb { top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); }
+  .role { padding: 6px 18px; font-weight: 600; font-size: 14px; color: var(--night); }
+  .acct { background: none; border: 0; padding: 0; }
+  .acct-wide { display: flex; align-items: center; gap: 8px; padding-left: 16px; border-left: 1px solid var(--line); font-weight: 600; font-size: 14px; }
+  .acct-out { min-height: 44px; padding: 0 8px; border-radius: 12px; font-weight: 600; font-size: 14px; color: var(--mute); }
+  .acct-out:hover { color: var(--night); background: rgba(23,33,58,.05); }
+  .rolechip { font-size: 12px; line-height: 16px; padding: 4px 8px; }
+  .acct-narrow { display: none; position: relative; }
+  .acct-btn { min-width: 44px; min-height: 44px; display: grid; place-items: center; border-radius: 999px; }
+  .acct-menu { position: absolute; right: 0; top: calc(100% + 4px); width: 200px; padding: 4px; background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 16px 32px -16px rgba(23,33,58,.35); z-index: 50; }
+  .acct-menu-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px; border-bottom: 1px solid var(--line); font-weight: 600; font-size: 14px; }
+  .acct-menu-item { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 12px; font-weight: 600; font-size: 14px; text-align: left; }
+  .acct-menu-item:hover { background: var(--fog); }
+  .acct-menu-item svg { width: 18px; height: 18px; color: var(--mute); }
+  @media (max-width: 640px) {
+    .appbar-in { padding: 8px 16px; min-height: 0; }
+    .brand-mark { width: 36px; height: 36px; }
+    .brand-name { font-size: 16px; }
+    .appbar-right { display: contents; }
+    #roles { order: 3; width: 100%; }
+    .acct-wide { display: none; }
+    .acct-narrow { display: block; }
+  }
+  .band { width: 100%; border-bottom: 1px solid var(--line); }
+  .band-in { max-width: 1200px; margin: 0 auto; padding: 16px 24px; }
+  @media (max-width: 640px) { .band-in { padding: 16px; } }
+  .band-flow { background: #fff; }
+  .flowbar { background: var(--line); }
+  .seg-road, .m-way { background: repeating-linear-gradient(135deg, var(--gold) 0 8px, var(--moss) 8px 16px); }
+  .seg-wait { background: var(--line); }
+  .fkeys { display: flex; flex-wrap: wrap; gap: 8px 32px; margin-top: 10px; }
+  .fkey { display: inline-flex; align-items: baseline; gap: 8px; }
+  .fkey .key { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; align-self: center; }
+  .fkey .key.seg-wait { border: 1px solid var(--mute); }
+  .fnum { font-weight: 600; font-size: 24px; line-height: 28px; }
+  .flabel2 { font-size: 14px; color: var(--mute); }
+  @media (max-width: 640px) {
+    .fkeys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .fkey { flex-direction: column; align-items: flex-start; gap: 0; }
+    .fkey .key { display: none; }
+    .flabel2 { font-size: 12px; font-weight: 600; }
+  }
+  .band-cold { background: var(--brick-soft, #FBE6E1); color: #8D1603; }
+  .cold-in { display: flex; align-items: flex-start; gap: 8px; padding-top: 10px; padding-bottom: 10px; font-size: 14px; line-height: 21px; }
+  .cold-i { width: 18px; height: 18px; flex: none; color: var(--brick); margin-top: 2px; }
+  .cold-more { opacity: .85; }
+  .toast { bottom: calc(24px + env(safe-area-inset-bottom)); max-width: min(420px, calc(100vw - 32px)); min-height: 44px; padding: 8px 16px; gap: 8px; font-size: 14px; font-weight: 600; background: var(--night); }
+  .toast svg { width: 18px; height: 18px; flex: none; }
+  .toast[data-kind="ok"] { background: var(--moss); }
+  .toast[data-kind="bad"] { background: var(--brick); }
+  .toast[data-kind="info"] { background: var(--night); }
+
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body class="bg-fog text-night font-sans antialiased min-h-screen">
 
 <!-- Header (static, never re-rendered so typing is not interrupted) -->
-<header class="border-b border-line">
-  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center gap-x-3 sm:gap-x-5 gap-y-3">
-    <div class="flex items-center gap-2.5 mr-auto sm:mr-0">
-      <svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true">
-        <rect width="32" height="32" rx="9" fill="#17213A"/>
-        <rect x="7" y="8.5" width="18" height="4" rx="2" fill="#F4A51C"/>
-        <rect x="7" y="14.5" width="18" height="4" rx="2" fill="#F4A51C" fill-opacity=".72"/>
-        <rect x="7" y="20.5" width="18" height="4" rx="2" fill="#F4A51C" fill-opacity=".45"/>
-      </svg>
-      <div class="leading-none">
-        <div class="wide font-bold text-[1.0625rem]">Blanket Run</div>
-        <div class="live mt-1"><span id="liveDot" class="dot"></span><span id="liveText">Connecting</span></div>
-      </div>
+<header class="appbar">
+  <div class="appbar-in">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+          <path d="M5 7C5 5.9 5.9 5 7 5H17C18.66 5 20 6.34 20 8V10C20 11.66 18.66 13 17 13H7C5.34 13 4 14.34 4 16V17C4 18.1 4.9 19 6 19H18" stroke="#F4A51C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M7 9H16" stroke="#F4A51C" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span class="brand-text">
+        <span class="brand-name wide">Blanket Run</span>
+        <span class="live"><span id="liveDot" class="dot"></span><span id="liveText">Connecting</span></span>
+      </span>
     </div>
-    <nav id="roles" class="seg" role="tablist" aria-label="Choose a view">
-      <span class="seg-thumb" aria-hidden="true"></span>
-      <button role="tab" data-role="volunteer" class="role">Volunteer</button>
-      <button role="tab" data-role="coordinator" class="role">Coordinator</button>
-    </nav>
-    <label id="nameBox" class="namechip sm:ml-auto" title="Change your name">
-      <span id="avatar" class="avatar" aria-hidden="true"></span>
-      <span class="sr-only">Your name</span>
-      <input id="name" class="namein" maxlength="24" autocomplete="given-name" placeholder="Your name">
-      <i data-lucide="pencil" class="w-3.5 h-3.5 text-mute"></i>
-    </label>
-    <div id="acctBox" class="acct sm:ml-auto" style="display:none"></div>
+    <div class="appbar-right">
+      <nav id="roles" class="seg" role="tablist" aria-label="Choose a view">
+        <span class="seg-thumb" aria-hidden="true"></span>
+        <button role="tab" data-role="volunteer" class="role">Volunteer</button>
+        <button role="tab" data-role="coordinator" class="role">Coordinator</button>
+      </nav>
+      <label id="nameBox" class="namechip" title="Change your name">
+        <span id="avatar" class="avatar" aria-hidden="true"></span>
+        <span class="sr-only">Your name</span>
+        <input id="name" class="namein" maxlength="24" autocomplete="given-name" placeholder="Your name">
+        <i data-lucide="pencil" class="w-3.5 h-3.5 text-mute"></i>
+      </label>
+      <div id="acctBox" class="acct" style="display:none"></div>
+    </div>
   </div>
 </header>
+<!-- Full-width bands under the header: the cold-night banner and the drive's progress -->
+<div id="bands"></div>
 
-<main id="main" class="max-w-6xl mx-auto px-4 sm:px-6 pt-6 pb-28"></main>
+<main id="main" class="max-w-[1200px] mx-auto px-4 sm:px-6 pt-7 pb-28"></main>
 
 <!-- Coordinator sheets (static, so live updates never wipe what is being typed) -->
 <dialog id="dlgDonation" class="sheet" aria-labelledby="tDonation">
@@ -585,13 +651,23 @@ function load() {
   return loading;
 }
 
+// kind: 'ok' (moss, success), 'bad' (brick, error) or 'info' (navy, neutral). Errors are announced at once.
 function say(text, kind = 'ok') {
   const t = $('#toast');
   t.dataset.kind = kind;
-  t.innerHTML = `<span class="toast-dot"></span><span>${esc(text)}</span>`;
-  t.classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 4200);
+  t.setAttribute('role', kind === 'bad' ? 'alert' : 'status');
+  const icon = { ok: 'circle-check', bad: 'circle-alert', info: 'info' }[kind] || 'info';
+  t.innerHTML = `<i data-lucide="${icon}" aria-hidden="true"></i><span>${esc(text)}</span>`;
+  lucide.createIcons({ nodes: [t] });
+  t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
 }
+function closeAcctMenu() {
+  document.querySelectorAll('.acct-menu').forEach(m => { m.hidden = true; });
+  document.querySelectorAll('[data-act="acctmenu"]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+}
+document.addEventListener('click', e => { if (!e.target.closest('.acct-narrow')) closeAcctMenu(); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAcctMenu(); });
 
 function spark(x, y) {
   if (reduce) return;
@@ -630,16 +706,15 @@ function flow() {
   const road = S.runs.reduce((n, r) => n + r.qty, 0);
   const del = S.delivered.q, total = wait + road + del;
   const pct = v => total ? Math.round(v / total * 1000) / 10 : 0;
-  const key = (cls, k, v, label) => `<div><span class="key ${cls}"></span><span class="wide text-xl">${count(k, v)}</span> <span class="text-mute">${label}</span></div>`;
-  return `<section aria-label="Progress of the drive">
-    <div class="flowbar" role="img" aria-label="${del} delivered, ${road} on the road, ${wait} waiting for pickup">
+  const key = (cls, k, v, label) => `<div class="fkey"><span class="key ${cls}" aria-hidden="true"></span><span class="fnum wide">${count(k, v)}</span><span class="flabel2">${label}</span></div>`;
+  return `<section class="band band-flow" aria-label="Tonight's drive progress"><div class="band-in">
+    <div class="flowbar" role="img" aria-label="Drive progress: ${del} delivered, ${road} on the road, ${wait} waiting for pickup out of ${total} total">
       ${bar('f-del', pct(del), 'seg-del')}${bar('f-road', pct(road), 'seg-road')}${bar('f-wait', pct(wait), 'seg-wait')}
     </div>
-    <div class="flex flex-wrap gap-x-7 gap-y-1 mt-3">
+    <div class="fkeys">
       ${key('seg-del', 'del', del, 'delivered')}${key('seg-road', 'road', road, 'on the road')}${key('seg-wait', 'wait', wait, 'waiting for pickup')}
-    </div></section>`;
+    </div></div></section>`;
 }
-
 function need(s, t, editable) {
   const n = s.needs[t], k = `n${s.id}${t}`, orig = Math.max(n.original, n.qty);
   const done = orig ? Math.round((orig - n.qty) / orig * 100) : 0;
@@ -684,10 +759,10 @@ function coldBanner() {
   const detail = short.length
     ? short.slice(0, 3).join('. ') + (short.length > 3 ? `. ${short.length - 3} more shelters are short too` : '') + '.'
     : 'Everything the shelters asked for is already on the way.';
-  return `<section class="cold mb-6" role="status">
-    <span class="cold-ico"><i data-lucide="snowflake"></i></span>
-    <div><p class="font-semibold">Cold night in ${esc(w.place)}: ${fmtC(w.lowC)} expected${w.simulated ? ' (simulated for a demo)' : ''}.</p>
-    <p class="mt-0.5">${detail}</p></div></section>`;
+  return `<section class="band band-cold" role="region" aria-label="Cold night weather alert"><div class="band-in cold-in">
+    <i data-lucide="thermometer-snowflake" class="cold-i" aria-hidden="true"></i>
+    <p><b>Cold night: ${fmtC(w.lowC)} expected${w.simulated ? ' (simulated for a demo)' : ''}.</b> Shelters that still need blankets or jackets are flagged. <span class="cold-more">${detail}</span></p>
+  </div></section>`;
 }
 
 function weatherPanel() {
@@ -832,7 +907,7 @@ function volunteerView() {
     return `<div class="grp"><h3 class="grp-h"><i data-lucide="map-pin"></i>${esc(p)}</h3><ul>${items.map(row).join('')}</ul></div>`;
   }).join('') || '<p class="empty">Nothing waiting right now. New donations show up here as soon as they are logged.</p>';
 
-  return `${coldBanner()}${flow()}
+  return `
     <div class="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)] gap-6 lg:gap-8 mt-7 items-start">
       <div class="space-y-6">${top}
         <section class="panel"><div class="panel-head"><h2>Pickups waiting</h2><p>${hint}</p></div>${groups}</section>
@@ -856,9 +931,8 @@ function coordinatorView() {
     return `<li class="act ${isNew('a' + a.id) ? 'is-new' : ''}"><span class="adot adot-${esc(a.kind)}"></span><span class="flex-1">${esc(a.msg)}</span><time class="text-mute num text-sm pt-0.5">${t}</time></li>`;
   }).join('') || '<li class="empty">Nothing yet.</li>';
 
-  return `<p class="text-mute max-w-2xl mb-5">Log donations as they arrive and keep each shelter's needs up to date. Every volunteer's screen updates at once, and anyone on the road is told if their shelter no longer needs what they're carrying.</p>
-    <div class="flex flex-col md:flex-row md:items-end gap-5">
-      <div class="flex-1 min-w-0">${flow()}</div>
+  return `<div class="flex flex-col md:flex-row md:items-end gap-5">
+      <p class="flex-1 min-w-0 text-mute max-w-2xl">Log donations as they arrive and keep each shelter's needs up to date. Every volunteer's screen updates at once, and anyone on the road is told if their shelter no longer needs what they're carrying.</p>
       <div class="flex flex-wrap gap-2 shrink-0">
         <button data-act="open" data-dlg="dlgDonation" class="btn btn-gold"><i data-lucide="package-plus"></i>Log donation</button>
         <button data-act="open" data-dlg="dlgShelter" class="btn btn-line"><i data-lucide="house-plus"></i>Add shelter</button>
@@ -1205,8 +1279,19 @@ function chrome() {                      // header bits that live outside #main
     $('#acctBox').style.display = u ? '' : 'none';
     if (u && $('#acctBox').dataset.who !== u.id + u.coordinator) {
       $('#acctBox').dataset.who = u.id + u.coordinator;
-      $('#acctBox').innerHTML = `<span class="avatar">${esc(initial(u.name))}</span><span>${esc(u.name)}</span>
-        ${u.coordinator ? '<span class="rolechip">Coordinator</span>' : ''}<button type="button" data-act="signout">Sign out</button>`;
+      const chip = u.coordinator ? '<span class="rolechip">Coordinator</span>' : '';
+      // Wide screens: avatar, name, role and Sign out in a row. Phones: the avatar opens a small menu.
+      $('#acctBox').innerHTML = `
+        <div class="acct-wide"><span class="avatar" aria-hidden="true">${esc(initial(u.name))}</span><span class="acct-name">${esc(u.name)}</span>${chip}
+          <button type="button" data-act="signout" class="acct-out">Sign out</button></div>
+        <div class="acct-narrow">
+          <button type="button" data-act="acctmenu" class="acct-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu for ${esc(u.name)}"><span class="avatar">${esc(initial(u.name))}</span></button>
+          <div class="acct-menu" role="menu" hidden>
+            <div class="acct-menu-head"><span class="acct-name">${esc(u.name)}</span>${chip}</div>
+            <button type="button" role="menuitem" data-act="signout" class="acct-menu-item"><i data-lucide="log-out"></i>Sign out</button>
+          </div>
+        </div>`;
+      lucide.createIcons();
     }
     return;
   }
@@ -1222,6 +1307,7 @@ function render() {
   if (AUTH && !me() && [...document.querySelectorAll('#main .authcard input')].some(i => i.value)) { pendingRender = true; return; }
   pendingRender = false;
   chrome();
+  $('#bands').innerHTML = coldBanner() + flow();
   $('#main').innerHTML = role === 'volunteer' ? volunteerView() : coordinatorView();
   syncSheets();
   syncRace();
@@ -1325,7 +1411,12 @@ document.addEventListener('click', async e => {
   else if (act === 'wx-check') { el.disabled = true; const r = await api('POST', '/weather/check'); if (r) say('Forecast updated.'); }
   else if (act === 'wx-sim') { const v = el.dataset.v; await api('POST', '/weather/simulate', { lowC: v === '' ? null : +v }); }
   else if (act === 'close') el.closest('dialog').close();
-  else if (act === 'signout') signOut();
+  else if (act === 'signout') { closeAcctMenu(); signOut(); say('Signed out.', 'info'); }
+  else if (act === 'acctmenu') {
+    const m = el.nextElementSibling, open = m.hidden;
+    m.hidden = !open; el.setAttribute('aria-expanded', open);
+    if (open) m.querySelector('[role=menuitem]').focus();
+  }
   else if (act === 'authmode') { authMode = el.dataset.v; pendingRender = false; $('#main').innerHTML = volunteerView(); lucide.createIcons(); syncMap(); }
   else if (act === 'locate') locate(el);
   else if (act === 'pin') { pinning = pinning && pinning.key === el.dataset.key ? null : { key: el.dataset.key, kind: el.dataset.kind, id: el.dataset.id, name: el.dataset.name }; syncMap(); }
