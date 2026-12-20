@@ -525,6 +525,54 @@ tailwind.config = { theme: { extend: {
   .pinbar .pinlist button:hover { color: var(--night); border-color: var(--night); }
   .pinbar .pinlist button[aria-pressed="true"] { color: var(--gold-deep); background: var(--gold-soft); border-color: rgba(244,165,28,.6); }
 
+  /* ---- Log donation and Add shelter sheets (Stitch design, 2026-12) ---- */
+  .sheet-head { padding: 24px 24px 16px; border-bottom: 1px solid var(--line); align-items: flex-start; }
+  .sheet-head h2 { font-stretch: 116%; font-weight: 600; font-size: 24px; line-height: 30px; letter-spacing: -0.15px; }
+  .sheet-sub, .sheet-head p { font-size: 14px; line-height: 21px; color: var(--mute); margin-top: 4px; }
+  .sheet-x, .sheet-head .iconbtn { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--night); }
+  .sheet-x:hover, .sheet-head .iconbtn:hover { background: var(--fog); }
+  .sheet-x svg, .sheet-head .iconbtn svg { width: 18px; height: 18px; }
+  .sheet-body { padding-top: 24px; }
+  .sform { display: flex; flex-direction: column; gap: 24px; }
+  .sgroup { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .sform .flabel { margin: 0; font-size: 14px; line-height: 18px; }
+  .sform fieldset.sgroup > legend { margin-bottom: 8px; }
+  .shint { font-size: 14px; line-height: 21px; color: var(--mute); }
+  .sform .field { min-height: 44px; padding: 8px 16px; font-size: 14px; }
+  .ifield { position: relative; }
+  .ifield > svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--mute); pointer-events: none; }
+  .ifield .field { padding-left: 40px; }
+  .pchips { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+  .pchip { min-height: 44px; padding: 4px 16px; border-radius: 999px; border: 1px solid var(--line); background: #fff; font-weight: 600; font-size: 14px; color: var(--night); }
+  .pchip:hover { border-color: var(--night); }
+  .pchip[aria-pressed="true"] { border-color: var(--gold); background: var(--gold-soft); }
+  .qtile { display: flex; flex-direction: column; gap: 8px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; }
+  .qtile-h { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+  .qtile-h svg { width: 18px; height: 18px; color: var(--mute); }
+  .qstep { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+  .qstep button { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 12px; border: 1px solid var(--line); background: #fff; }
+  .qstep button:hover { background: var(--fog); }
+  .qstep button svg { width: 18px; height: 18px; }
+  .qstep input { width: 100%; min-width: 0; height: 44px; text-align: center; border: 0; background: transparent; font-stretch: 116%; font-weight: 600; font-size: 24px; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
+  .qstep input:focus { outline: 2px solid var(--night); border-radius: 8px; }
+  .qstep input::-webkit-inner-spin-button, .qstep input::-webkit-outer-spin-button, .stepper-row input::-webkit-inner-spin-button, .stepper-row input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .stepper-row { display: flex; width: 100%; border-radius: 12px; }
+  .stepper-row button { width: 44px; height: 44px; flex: none; color: var(--night); }
+  .stepper-row button svg { width: 18px; height: 18px; }
+  .stepper-row input { flex: 1; min-width: 44px; width: auto; height: 44px; font-size: 16px; -moz-appearance: textfield; }
+  .switch-box { align-items: flex-start; gap: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; }
+  .switch-box .track { width: 48px; height: 28px; margin-top: 2px; }
+  .switch-box .track::after { width: 22px; height: 22px; }
+  .switch-box input:checked + .track::after { transform: translateX(20px); }
+  .locrow { flex-wrap: wrap; gap: 8px 16px; font-size: 14px; }
+  .locbtn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 16px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--night); font-weight: 600; font-size: 14px; flex: none; }
+  .locbtn:hover { border-color: var(--night); }
+  .locbtn svg { width: 18px; height: 18px; }
+  .pickmap .leaflet-tile-pane { filter: grayscale(.85) brightness(1.07) contrast(.92); }
+  .sform .btn, .sheet-foot .btn { min-height: 44px; font-size: 16px; }
+  .sheet-foot { padding: 16px 24px calc(16px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: #fff; }
+  @media (max-width: 639px) { .sheet-head { padding: 20px 16px 14px; } .sheet-body { padding-left: 16px; padding-right: 16px; } .sheet-foot { padding-left: 16px; padding-right: 16px; } .qtile { padding: 12px; } }
+
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -570,77 +618,98 @@ tailwind.config = { theme: { extend: {
 <dialog id="dlgDonation" class="sheet" aria-labelledby="tDonation">
   <div class="sheet-inner">
     <div class="sheet-head">
-      <div><h2 id="tDonation" class="wide text-xl font-semibold">Log a donation</h2>
-        <p class="text-mute mt-1">Volunteers see it the moment you add it.</p></div>
-      <button type="button" data-act="close" class="iconbtn" aria-label="Close"><i data-lucide="x"></i></button>
+      <div><h2 id="tDonation" class="sheet-title">Log a donation</h2>
+        <p class="sheet-sub">Volunteers see it the moment you add it.</p></div>
+      <button type="button" data-act="close" class="sheet-x" aria-label="Close Log a donation"><i data-lucide="x"></i></button>
     </div>
-    <form id="donateForm" class="sheet-body space-y-6">
-      <div>
+    <form id="donateForm" class="sheet-body sform" novalidate>
+      <div class="sgroup">
         <label for="dPoint" class="flabel">Collection point</label>
-        <input id="dPoint" name="point" list="pts" required maxlength="40" placeholder="e.g. School Gate" class="field" autofocus>
+        <div class="ifield"><i data-lucide="map-pin"></i>
+          <input id="dPoint" name="point" list="pts" required maxlength="40" placeholder="e.g. School Gate" class="field" autocomplete="off" autofocus></div>
         <datalist id="pts"></datalist>
-        <div id="pointChips" class="flex flex-wrap gap-1.5 mt-2.5"></div>
+        <div id="pointChips" class="pchips" role="group" aria-label="Places used before"></div>
       </div>
-      <fieldset>
+      <fieldset class="sgroup">
         <legend class="flabel">What came in</legend>
-        <p class="text-mute text-[.9375rem] -mt-1 mb-3">Fill in one or both. They are added to what is already waiting there.</p>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label for="dBlankets" class="flex items-center gap-2 font-semibold mb-1.5"><i data-lucide="bed-double" class="w-4 h-4"></i>Blankets</label>
-            <div class="stepper">
+        <p class="shint">Fill in one or both. They are added to what is already waiting there.</p>
+        <div class="grid grid-cols-2 gap-4 mt-2">
+          <div class="qtile" role="group" aria-labelledby="lBlankets">
+            <span id="lBlankets" class="qtile-h"><i data-lucide="bed-double"></i>Blankets</span>
+            <div class="qstep">
               <button type="button" data-act="bump" data-for="dBlankets" data-step="-1" aria-label="One blanket fewer"><i data-lucide="minus"></i></button>
-              <input id="dBlankets" name="blankets" type="number" min="0" max="500" value="0" inputmode="numeric">
+              <input id="dBlankets" name="blankets" type="number" min="0" max="500" value="0" inputmode="numeric" aria-label="Blankets that came in">
               <button type="button" data-act="bump" data-for="dBlankets" data-step="1" aria-label="One blanket more"><i data-lucide="plus"></i></button>
             </div>
           </div>
-          <div>
-            <label for="dJackets" class="flex items-center gap-2 font-semibold mb-1.5"><i data-lucide="shirt" class="w-4 h-4"></i>Jackets</label>
-            <div class="stepper">
+          <div class="qtile" role="group" aria-labelledby="lJackets">
+            <span id="lJackets" class="qtile-h"><i data-lucide="shirt"></i>Jackets</span>
+            <div class="qstep">
               <button type="button" data-act="bump" data-for="dJackets" data-step="-1" aria-label="One jacket fewer"><i data-lucide="minus"></i></button>
-              <input id="dJackets" name="jackets" type="number" min="0" max="500" value="0" inputmode="numeric">
+              <input id="dJackets" name="jackets" type="number" min="0" max="500" value="0" inputmode="numeric" aria-label="Jackets that came in">
               <button type="button" data-act="bump" data-for="dJackets" data-step="1" aria-label="One jacket more"><i data-lucide="plus"></i></button>
             </div>
           </div>
         </div>
       </fieldset>
-      <div>
+      <div class="sgroup">
         <span class="flabel">Where it is</span>
-        <div class="locrow mb-2"><input type="hidden" name="lat"><input type="hidden" name="lon">
-          <button type="button" data-act="locate" class="btn btn-line btn-sm"><i data-lucide="locate-fixed"></i>Use my location</button>
-          <span data-locnote>Or tap the map. A place logged before keeps its spot.</span></div>
+        <div class="locrow"><input type="hidden" name="lat"><input type="hidden" name="lon">
+          <button type="button" data-act="locate" class="locbtn"><i data-lucide="locate-fixed"></i>Use my location</button>
+          <span data-locnote aria-live="polite">Or tap the map. A place logged before keeps its spot.</span></div>
         <div class="pickmap" data-pickmap></div>
       </div>
-      <button class="btn btn-gold w-full py-3">Log donation</button>
     </form>
+    <div class="sheet-foot"><button form="donateForm" class="btn btn-gold w-full">Log donation</button></div>
   </div>
 </dialog>
 
 <dialog id="dlgShelter" class="sheet" aria-labelledby="tShelter">
   <div class="sheet-inner">
     <div class="sheet-head">
-      <div><h2 id="tShelter" class="wide text-xl font-semibold">Add a shelter</h2>
-        <p class="text-mute mt-1">Volunteers can deliver to it straight away.</p></div>
-      <button type="button" data-act="close" class="iconbtn" aria-label="Close"><i data-lucide="x"></i></button>
+      <div><h2 id="tShelter" class="sheet-title">Add a shelter</h2>
+        <p class="sheet-sub">It starts getting deliveries as soon as it is added.</p></div>
+      <button type="button" data-act="close" class="sheet-x" aria-label="Close Add a shelter"><i data-lucide="x"></i></button>
     </div>
-    <form id="shelterForm" class="sheet-body space-y-6">
-      <div>
-        <label for="sName" class="flabel">Name</label>
-        <input id="sName" name="name" required maxlength="40" class="field" placeholder="e.g. Yamuna Pushta Shelter" autofocus>
+    <form id="shelterForm" class="sheet-body sform" novalidate>
+      <div class="sgroup">
+        <label for="sName" class="flabel">Shelter name</label>
+        <input id="sName" name="name" required maxlength="40" class="field" placeholder="e.g. Rain Basera" autocomplete="off" autofocus>
       </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div><label for="sBlankets" class="flabel">Blankets needed</label><input id="sBlankets" name="blankets" type="number" min="0" value="0" inputmode="numeric" class="field num"></div>
-        <div><label for="sJackets" class="flabel">Jackets needed</label><input id="sJackets" name="jackets" type="number" min="0" value="0" inputmode="numeric" class="field num"></div>
-      </div>
-      <label class="switch">
+      <fieldset class="sgroup">
+        <legend class="flabel">What it needs</legend>
+        <div class="grid grid-cols-2 gap-4">
+          <div role="group" aria-labelledby="lsB">
+            <span id="lsB" class="qtile-h mb-1"><i data-lucide="bed-double"></i>Blankets</span>
+            <div class="stepper stepper-row">
+              <button type="button" data-act="bump" data-for="sBlankets" data-step="-1" aria-label="One blanket fewer"><i data-lucide="minus"></i></button>
+              <input id="sBlankets" name="blankets" type="number" min="0" max="1000" value="0" inputmode="numeric" aria-label="Blankets needed">
+              <button type="button" data-act="bump" data-for="sBlankets" data-step="1" aria-label="One blanket more"><i data-lucide="plus"></i></button>
+            </div>
+          </div>
+          <div role="group" aria-labelledby="lsJ">
+            <span id="lsJ" class="qtile-h mb-1"><i data-lucide="shirt"></i>Jackets</span>
+            <div class="stepper stepper-row">
+              <button type="button" data-act="bump" data-for="sJackets" data-step="-1" aria-label="One jacket fewer"><i data-lucide="minus"></i></button>
+              <input id="sJackets" name="jackets" type="number" min="0" max="1000" value="0" inputmode="numeric" aria-label="Jackets needed">
+              <button type="button" data-act="bump" data-for="sJackets" data-step="1" aria-label="One jacket more"><i data-lucide="plus"></i></button>
+            </div>
+          </div>
+        </div>
+      </fieldset>
+      <label class="switch switch-box">
         <input type="checkbox" name="urgent" role="switch">
         <span class="track" aria-hidden="true"></span>
-        <span><span class="font-semibold block">Urgent</span><span class="text-mute text-[.9375rem]">Listed first and tagged for everyone.</span></span>
+        <span><span class="font-semibold block">Urgent</span><span class="shint">Listed first and tagged for everyone.</span></span>
       </label>
-      <div class="locrow"><input type="hidden" name="lat"><input type="hidden" name="lon">
-        <button type="button" data-act="locate" class="btn btn-line btn-sm"><i data-lucide="locate-fixed"></i>Use my location</button>
-        <span data-locnote>Or tap the map to put the shelter on it.</span></div>
-      <div class="pickmap" data-pickmap></div>
-      <button class="btn btn-night w-full py-3">Add shelter</button>
+      <div class="sgroup">
+        <span class="flabel">Where it is</span>
+        <div class="locrow"><input type="hidden" name="lat"><input type="hidden" name="lon">
+          <button type="button" data-act="locate" class="locbtn"><i data-lucide="locate-fixed"></i>Use my location</button>
+          <span data-locnote aria-live="polite">Or tap the map to put the shelter on it.</span></div>
+        <div class="pickmap" data-pickmap></div>
+      </div>
+      <button class="btn btn-night w-full">Add shelter</button>
     </form>
   </div>
 </dialog>
@@ -1468,7 +1537,8 @@ function syncSheets() {
   if (key === lastPts) return;
   lastPts = key;
   $('#pts').innerHTML = pts.map(p => `<option value="${esc(p)}">`).join('');
-  $('#pointChips').innerHTML = pts.map(p => `<button type="button" class="chip" data-act="chip" data-v="${esc(p)}">${esc(p)}</button>`).join('');
+  const cur = $('#dPoint').value.trim().toLowerCase();
+  $('#pointChips').innerHTML = pts.map(p => `<button type="button" class="pchip" data-act="chip" data-v="${esc(p)}" aria-pressed="${p.toLowerCase() === cur}">${esc(p)}</button>`).join('');
 }
 
 function countUp(el) {
@@ -1653,7 +1723,7 @@ document.addEventListener('click', async e => {
   else if (act === 'duel') duel();
   else if (act === 'audit-more') loadAudit(true);
   else if (act === 'audit-csv') auditCsv();
-  else if (act === 'chip') { $('#dPoint').value = el.dataset.v; $('#dQty').focus(); }
+  else if (act === 'chip') { $('#dPoint').value = el.dataset.v; $('#dPoint').dispatchEvent(new Event('input', { bubbles: true })); $('#dBlankets').focus(); }
   else if (act === 'bump') {
     const i = $('#' + el.dataset.for);
     i.value = Math.min(+i.max || Infinity, Math.max(+i.min || 0, (+i.value || 0) + +el.dataset.step));
@@ -1691,6 +1761,7 @@ document.addEventListener('submit', async e => {
   }
   if (f.id === 'donateForm') {
     const b = +d.blankets || 0, j = +d.jackets || 0;
+    if (!String(d.point || '').trim()) { say('Enter the collection point.', 'bad'); $('#dPoint').focus(); return; }
     if (!b && !j) { say('Enter how many blankets or jackets came in.', 'bad'); return; }
     const r = await api('POST', '/bundles', d);
     if (r) {
@@ -1700,6 +1771,7 @@ document.addEventListener('submit', async e => {
   }
   if (f.id === 'raceForm') return race(+d.bundle, Math.min(200, Math.max(2, +d.count || 50)));
   if (f.id === 'shelterForm') {
+    if (!String(d.name || '').trim()) { say('Enter a shelter name.', 'bad'); $('#sName').focus(); return; }
     d.urgent = !!d.urgent;
     const r = await api('POST', '/shelters', d);
     if (r) { say(`Added ${d.name.trim()}.`); resetForm(f); f.closest('dialog').close(); }
@@ -1710,6 +1782,11 @@ document.addEventListener('focusout', () => setTimeout(() => { if (pendingRender
 if (AUTH) name = me() ? me().name : '';
 $('#auditFilter').addEventListener('change', renderAudit);
 setInterval(() => document.querySelectorAll('[data-deadline]').forEach(paintDeadline), 15000);
+// Highlight the chip that matches what is typed in the collection point field.
+$('#dPoint').addEventListener('input', e => {
+  const v = e.target.value.trim().toLowerCase();
+  document.querySelectorAll('#pointChips .pchip').forEach(c => c.setAttribute('aria-pressed', c.dataset.v.toLowerCase() === v));
+});
 $('#name').value = name;
 $('#name').addEventListener('input', e => { name = e.target.value; store.set('br-name', name); $('#avatar').textContent = initial(name); });
 $('#name').addEventListener('change', () => { pendingRender = false; render(); });
