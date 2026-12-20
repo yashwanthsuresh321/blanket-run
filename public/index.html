@@ -351,6 +351,32 @@ tailwind.config = { theme: { extend: {
   .toast[data-kind="bad"] { background: var(--brick); }
   .toast[data-kind="info"] { background: var(--night); }
 
+  /* ---- Sign in and create account (Stitch design, 2026-12) ---- */
+  .welcome { border-radius: 24px; border: 1px solid #22304F; background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.03) 0 1px, transparent 1px 14px), repeating-linear-gradient(-45deg, rgba(255,255,255,.03) 0 1px, transparent 1px 14px); }
+  .welcome .steps { gap: 16px; }
+  .welcome .steps li { gap: 8px; padding: 16px; border-radius: 16px; background: rgba(34,48,79,.6); border: 1px solid rgba(255,255,255,.1); font-size: 14px; line-height: 21px; }
+  .welcome .step-n { width: 28px; height: 28px; font-size: 14px; font-weight: 600; }
+  .authcard { gap: 16px; max-width: 26rem; }
+  .authtabs { align-self: flex-start; justify-self: start; padding: 4px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.22); margin-bottom: 0; }
+  .authtabs button { min-height: 36px; padding: 4px 16px; font-size: 14px; color: rgba(255,255,255,.85); transition: background-color .2s, color .2s; }
+  .authtabs button:hover { color: #fff; }
+  .authtabs button[aria-pressed="true"] { color: var(--night); }
+  .afield { display: flex; flex-direction: column; gap: 4px; }
+  .afield > span:first-child { font-size: 14px; font-weight: 600; line-height: 18px; color: #fff; }
+  .welcome .tin { width: 100%; min-height: 44px; padding: 8px 16px; font-size: 14px; }
+  .welcome .tin::placeholder { color: rgba(255,255,255,.56); }
+  .welcome .tin:focus { outline: 2px solid var(--gold); outline-offset: 0; border-color: var(--gold); }
+  .welcome .tin[aria-invalid="true"] { border-color: #FBE6E1; }
+  .apass { position: relative; display: flex; align-items: center; }
+  .apass .tin { padding-right: 48px; }
+  .apeek { position: absolute; right: 4px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; color: rgba(255,255,255,.8); }
+  .apeek:hover { color: #fff; }
+  .apeek svg { width: 18px; height: 18px; }
+  .autherr { display: flex; align-items: center; gap: 4px; color: #FBE6E1; font-size: 14px; min-height: 0; }
+  .autherr:empty { display: none; }
+  .autherr svg { width: 18px; height: 18px; flex: none; }
+  .welcome .btn-gold { min-height: 44px; font-size: 16px; }
+
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -790,11 +816,11 @@ function weatherPanel() {
 
 // ---------- volunteer ----------
 function onboarding() {
-  return `<section class="ticket" aria-labelledby="obTitle">
-    <form id="nameForm" class="px-6 py-7 sm:px-8 sm:py-8">
-      <h2 id="obTitle" class="wide text-[1.75rem] leading-tight font-semibold">Ready for a run?</h2>
-      <p class="mt-2 text-white/70 max-w-lg">Blanket Run matches donated blankets and jackets with the night shelters that asked for them. A run takes three steps:</p>
-      <ol class="steps mt-5 text-white/85">
+  return `<section class="ticket welcome" aria-labelledby="obTitle">
+    <form id="nameForm" class="px-6 py-7 sm:px-8 sm:py-8" novalidate>
+      <h2 id="obTitle" class="wide text-[1.625rem] sm:text-[2rem] leading-tight font-semibold">Ready for a run?</h2>
+      <p class="mt-2 text-white/90 max-w-prose">Blanket Run matches donated blankets and jackets with the night shelters that asked for them. A run takes three steps:</p>
+      <ol class="steps mt-6 text-white/95">
         <li><span class="step-n">1</span><span><b class="text-white">Claim</b> a bundle waiting at a collection point.</span></li>
         <li><span class="step-n">2</span><span><b class="text-white">Pick it up.</b> The app picks the shelter that needs it most.</span></li>
         <li><span class="step-n">3</span><span><b class="text-white">Deliver it</b> and slide to mark it done.</span></li>
@@ -810,18 +836,22 @@ function onboarding() {
 let authMode = 'in';            // 'in' or 'up'
 function authForm() {
   const up = authMode === 'up';
-  return `<div class="mt-6 authcard">
+  return `<div class="mt-7 authcard">
       <div class="authtabs" role="group" aria-label="Account">
         <button type="button" data-act="authmode" data-v="in" aria-pressed="${!up}">Sign in</button>
         <button type="button" data-act="authmode" data-v="up" aria-pressed="${up}">Create account</button>
       </div>
-      ${up ? '<label for="aName" class="sr-only">Your name</label><input id="aName" name="fullname" required maxlength="24" autocomplete="name" placeholder="Your name (shown to coordinators)" class="tin">' : ''}
-      <label for="aEmail" class="sr-only">Email</label>
-      <input id="aEmail" name="email" type="email" required autocomplete="email" placeholder="Email" class="tin">
-      <label for="aPass" class="sr-only">Password</label>
-      <input id="aPass" name="password" type="password" required minlength="8" autocomplete="${up ? 'new-password' : 'current-password'}" placeholder="Password${up ? ' (8 or more characters)' : ''}" class="tin">
-      <p id="authErr" class="autherr" role="alert"></p>
-      <button class="btn btn-gold">${up ? 'Create account and start' : 'Sign in'}</button>
+      ${up ? `<label class="afield"><span>Your name (shown to coordinators)</span>
+        <input id="aName" name="fullname" required maxlength="24" autocomplete="name" placeholder="e.g. Aarav Mehta" class="tin"></label>` : ''}
+      <label class="afield"><span>Email</span>
+        <input id="aEmail" name="email" type="email" required autocomplete="email" inputmode="email" placeholder="you@example.com" class="tin" aria-describedby="authErr"></label>
+      <label class="afield"><span>Password</span>
+        <span class="apass">
+          <input id="aPass" name="password" type="password" required minlength="8" autocomplete="${up ? 'new-password' : 'current-password'}" placeholder="${up ? 'Password (8 or more characters)' : 'Your password'}" class="tin" aria-describedby="authErr">
+          <button type="button" data-act="peek" class="apeek" aria-label="Show password" aria-pressed="false"><i data-lucide="eye"></i></button>
+        </span></label>
+      <p id="authErr" class="autherr" role="alert" aria-live="polite"></p>
+      <button class="btn btn-gold w-full justify-center">${up ? 'Create account and start' : 'Sign in'}</button>
     </div>`;
 }
 
@@ -1412,6 +1442,12 @@ document.addEventListener('click', async e => {
   else if (act === 'wx-sim') { const v = el.dataset.v; await api('POST', '/weather/simulate', { lowC: v === '' ? null : +v }); }
   else if (act === 'close') el.closest('dialog').close();
   else if (act === 'signout') { closeAcctMenu(); signOut(); say('Signed out.', 'info'); }
+  else if (act === 'peek') {
+    const i = el.previousElementSibling, show = i.type === 'password';
+    i.type = show ? 'text' : 'password';
+    el.setAttribute('aria-pressed', show); el.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    el.innerHTML = `<i data-lucide="${show ? 'eye-off' : 'eye'}"></i>`; lucide.createIcons({ nodes: [el] });
+  }
   else if (act === 'acctmenu') {
     const m = el.nextElementSibling, open = m.hidden;
     m.hidden = !open; el.setAttribute('aria-expanded', open);
@@ -1438,13 +1474,21 @@ document.addEventListener('submit', async e => {
   const f = e.target, d = Object.fromEntries(new FormData(f));
   if (f.id === 'nameForm' && AUTH) {
     const btn = f.querySelector('button.btn-gold'), err = $('#authErr');
-    btn.disabled = true; err.textContent = '';
+    const bad = m => {
+      err.innerHTML = m ? `<i data-lucide="circle-alert"></i><span>${esc(m)}</span>` : '';
+      f.querySelectorAll('.tin').forEach(i => m ? i.setAttribute('aria-invalid', 'true') : i.removeAttribute('aria-invalid'));
+      if (m) lucide.createIcons({ nodes: [err] });
+    };
+    const miss = [...f.querySelectorAll('.tin')].find(i => !i.value.trim());
+    if (miss) { bad(miss.name === 'fullname' ? 'Enter your name.' : miss.name === 'email' ? 'Enter your email.' : 'Enter your password.'); miss.focus(); return; }
+    if (authMode === 'up' && d.password.length < 8) { bad('Use a password of 8 or more characters.'); return; }
+    btn.disabled = true; bad('');
     try {
       if (authMode === 'up') await signUp(String(d.fullname || '').trim().slice(0, 24), d.email.trim(), d.password);
       else await signIn(d.email.trim(), d.password);
       pendingRender = false; document.activeElement && document.activeElement.blur();
       say(`Signed in as ${me().name}.`); return render();
-    } catch (x) { err.textContent = x.message; btn.disabled = false; return; }
+    } catch (x) { bad(x.message); btn.disabled = false; return; }
   }
   if (f.id === 'nameForm') {
     name = String(d.n || '').trim().slice(0, 24); store.set('br-name', name); $('#name').value = name;
