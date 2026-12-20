@@ -560,6 +560,20 @@ async function addShelter({ name, blankets, jackets, urgent, lat, lon }, who) {
   if (!label) fail('BAD_INPUT', 400, 'Give the shelter a name.');
   const b = Math.max(0, parseInt(blankets, 10) || 0), j = Math.max(0, parseInt(jackets, 10) || 0);
   const at = lat !== null && lat !== '' && validLatLon(Number(lat), Number(lon)) ? { lat: Number(lat), lon: Number(lon) } : {};
+  // Adding a shelter that already exists (same name, any case) gives it the new needs instead of a duplicate.
+  // That is how a shelter whose needs were all covered, and so dropped off the lists, comes back.
+  const same = (await scanAll('shelters')).find(s => s.name.trim().toLowerCase() === label.toLowerCase());
+  if (same) {
+    const sets = ['#n.blankets.qty = :b', '#n.blankets.original = :b', '#n.jackets.qty = :j', '#n.jackets.original = :j',
+      '#n.blankets.v = if_not_exists(#n.blankets.v, :zero) + :one', '#n.jackets.v = if_not_exists(#n.jackets.v, :zero) + :one', 'urgent = :u'];
+    const vals = { ':b': b, ':j': j, ':u': !!urgent, ':zero': 0, ':one': 1 };
+    if (at.lat != null) { sets.push('lat = :lat', 'lon = :lon'); vals[':lat'] = at.lat; vals[':lon'] = at.lon; }
+    await db().send(new UpdateCommand({ TableName: tbl('shelters'), Key: { id: same.id },
+      UpdateExpression: 'SET ' + sets.join(', '), ExpressionAttributeNames: { '#n': 'needs' }, ExpressionAttributeValues: vals }));
+    await note('info', `Shelter needs updated: ${same.name} (${b} blankets, ${j} jackets)`,
+      { action: 'add-shelter', ...by(person(who)), shelterId: same.id });
+    return { id: same.id, updated: true, name: same.name };
+  }
   const id = await nextId('shelters');
   await db().send(new PutCommand({ TableName: tbl('shelters'), Item: {
     id, name: label, urgent: !!urgent, needs: { blankets: { qty: b, original: b }, jackets: { qty: j, original: j } }, ...at,

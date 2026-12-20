@@ -609,6 +609,8 @@ tailwind.config = { theme: { extend: {
     .audit .a-msg { grid-area: msg; font-size: 15px; } .audit .a-who { grid-area: who; color: var(--mute); }
     .audit .a-empty { display: block; } .audit .a-empty td { display: block; }
   }
+  .covered-note { display: flex; align-items: center; gap: 8px; margin: 0 24px 20px; font-size: 14px; color: var(--mute); }
+  .covered-note svg { width: 16px; height: 16px; color: var(--moss); flex: none; }
   .sheet-demo .sheet-body { padding-top: 0; }
   .demo-sec { display: flex; flex-direction: column; gap: 14px; padding: 24px 0; }
   .demo-sec + .demo-sec { margin-top: 0; padding-top: 24px; border-top: 1px solid var(--line); }
@@ -1090,24 +1092,30 @@ function need(s, t, editable) {
   return `<div>${head}${meter}<div class="nstatus">${status}</div></div>`;
 }
 
+// A shelter whose needs are all met, with nothing on the way to it, drops off the lists and the map.
+// Adding it again with a need (same name) brings it back.
+const covered = s => ['blankets', 'jackets'].every(t => !s.needs[t].qty && !s.needs[t].onTheWay);
+const openShelters = () => S.shelters.filter(s => !covered(s));
 function shelters(editable) {
+  const open = openShelters(), done = S.shelters.length - open.length;
+  const doneNote = done ? `<p class="covered-note"><i data-lucide="circle-check"></i>${done} covered ${done === 1 ? 'shelter is' : 'shelters are'} hidden.${editable ? ' Add one again with a need to bring it back.' : ''}</p>` : '';
   if (editable) {
-    const cards = S.shelters.map(s => `
+    const cards = open.map(s => `
     <li class="scard">
       <div class="flex flex-wrap items-center gap-2"><h3 class="scard-h">${esc(s.name)}</h3>${s.urgent ? '<span class="tag tag-urgent"><i data-lucide="circle-alert"></i>Urgent</span>' : ''}${s.coldUrgent ? '<span class="tag tag-cold"><i data-lucide="snowflake"></i>Cold night</span>' : ''}</div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">${need(s, 'blankets', true)}${need(s, 'jackets', true)}</div>
     </li>`).join('');
-    return `<section class="panel"><div class="panel-head"><div class="ph-row"><h2><i data-lucide="house" class="ph-ico"></i>Shelters</h2><span class="ph-count">${S.shelters.length} active tonight</span></div><p>Change a number and every volunteer on the road is told right away.</p></div>
-      <ul class="scards">${cards || '<li class="empty">No shelters yet.</li>'}</ul></section>`;
+    return `<section class="panel"><div class="panel-head"><div class="ph-row"><h2><i data-lucide="house" class="ph-ico"></i>Shelters</h2><span class="ph-count">${open.length} active tonight</span></div><p>Change a number and every volunteer on the road is told right away.</p></div>
+      <ul class="scards">${cards || `<li class="empty">${done ? 'Every shelter is covered for tonight.' : 'No shelters yet.'}</li>`}</ul>${doneNote}</section>`;
   }
-  const rows = S.shelters.map(s => `
+  const rows = open.map(s => `
     <li class="srow">
       <div class="flex items-center gap-2"><span class="font-semibold ${editable ? 'text-[1.0625rem]' : ''}">${esc(s.name)}</span>${s.urgent ? '<span class="tag tag-urgent">Urgent</span>' : ''}${s.coldUrgent ? '<span class="tag tag-cold">Cold night</span>' : ''}</div>
       <div class="grid ${editable ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-2'} gap-x-6 gap-y-3 mt-3">${need(s, 'blankets', editable)}${need(s, 'jackets', editable)}</div>
     </li>`).join('');
   const sub = editable ? 'Change a number and every volunteer on the road is told right away.' : 'What each one still needs.';
   return `<section class="panel"><div class="panel-head"><h2>Shelters</h2><p>${sub}</p></div>
-    <ul>${rows || '<li class="empty">No shelters yet.</li>'}</ul></section>`;
+    <ul>${rows || `<li class="empty">${done ? 'Every shelter is covered for tonight.' : 'No shelters yet.'}</li>`}</ul>${doneNote}</section>`;
 }
 
 // ---------- weather ----------
@@ -1437,7 +1445,7 @@ function takeQty(b) {
 // Places with no spot on the map yet: a route to or from them cannot be drawn.
 function placeless() {
   const pts = [...new Set(S.bundles.filter(b => b.lat == null).map(b => b.point))].map(p => ({ key: 'p:' + p, kind: 'point', name: p, label: p }));
-  const shs = S.shelters.filter(s => s.lat == null).map(s => ({ key: 's:' + s.id, kind: 'shelter', id: s.id, label: s.name }));
+  const shs = openShelters().filter(s => s.lat == null).map(s => ({ key: 's:' + s.id, kind: 'shelter', id: s.id, label: s.name }));
   return [...pts, ...shs];
 }
 function mapPanel(title, sub) {
@@ -1486,7 +1494,7 @@ function syncMap() {
   if (!mapEl) {
     mapEl = document.createElement('div'); mapEl.className = 'mapbox';
     slot.appendChild(mapEl);
-    map = L.map(mapEl, { scrollWheelZoom: false }).setView([28.63, 77.22], 12);
+    map = L.map(mapEl, { scrollWheelZoom: true, wheelPxPerZoomLevel: 90 }).setView([28.63, 77.22], 12);
     L.tileLayer(TILES, { maxZoom: 18, attribution: ATTR }).addTo(map);
     mapLayer = L.layerGroup().addTo(map);
     map.on('click', async e => {
@@ -1513,7 +1521,7 @@ function syncMap() {
     L.circleMarker([p.lat, p.lon], { radius: 9, color: '#8F5300', weight: 2, fillColor: '#F4A51C', fillOpacity: p.waiting.length ? .95 : .35 })
       .bindPopup(`<b>${esc(nm)}</b><br>${p.waiting.length ? 'Waiting: ' + esc(p.waiting.join(', ')) : 'Nothing waiting'}`).addTo(mapLayer);
   }
-  for (const s of S.shelters) if (s.lat != null) {
+  for (const s of openShelters()) if (s.lat != null) {
     all.push([s.lat, s.lon]);
     const needs = ['blankets', 'jackets'].filter(t => s.needs[t].qty > 0).map(t => `${s.needs[t].qty} ${t}`);
     L.circleMarker([s.lat, s.lon], { radius: 10, color: '#17213A', weight: 2, fillColor: s.urgent ? '#B8361F' : '#22304F', fillOpacity: .95 })
@@ -1542,7 +1550,7 @@ function pickMap(el) {
   if (!window.L) return;
   let p = pickers.get(el);
   if (!p) {
-    const m = L.map(el, { scrollWheelZoom: false }).setView([28.63, 77.22], 11);
+    const m = L.map(el, { scrollWheelZoom: true, wheelPxPerZoomLevel: 90 }).setView([28.63, 77.22], 11);
     L.tileLayer(TILES, { maxZoom: 18, attribution: ATTR }).addTo(m);
     p = { m, known: L.layerGroup().addTo(m), pin: null };
     m.on('click', e => setPin(el.closest('form'), e.latlng.lat, e.latlng.lng, 'Pinned where you tapped.'));
@@ -1905,7 +1913,7 @@ document.addEventListener('submit', async e => {
     if (!String(d.name || '').trim()) { say('Enter a shelter name.', 'bad'); $('#sName').focus(); return; }
     d.urgent = !!d.urgent;
     const r = await api('POST', '/shelters', d);
-    if (r) { say(`Added ${d.name.trim()}.`); resetForm(f); f.closest('dialog').close(); }
+    if (r) { say(r.updated ? `${r.name} is back on the list with its new needs.` : `Added ${d.name.trim()}.`); resetForm(f); f.closest('dialog').close(); }
   }
   if (pendingRender) render();
 });

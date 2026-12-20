@@ -143,6 +143,14 @@ const deleteTables = () => Promise.allSettled(Object.keys(TABLES).map(t => ddb.s
     assert.strictEqual(s.shelters.find(x => x.name === 'Covered Home').coldUrgent, false);
     assert(s.shelters.filter(x => x.name !== 'Covered Home').every(x => x.coldUrgent));
     assert(s.activity.some(a => a.msg.startsWith('Cold night ahead')));
+    // Adding a shelter with a name that already exists gives it new needs instead of a duplicate.
+    const nShelters = s.shelters.length;
+    await call('POST', '/shelters', { name: 'covered home', blankets: 7, jackets: 0 });
+    s = await state();
+    assert.strictEqual(s.shelters.length, nShelters);
+    assert.strictEqual(s.shelters.find(x => x.name === 'Covered Home').needs.blankets.qty, 7);
+    await call('POST', '/shelters', { name: 'Covered Home', blankets: 0, jackets: 0 });
+    console.log('ok  re-adding a shelter updates it');
     console.log('ok  cold night flags shelters that still need things');
 
     // 10. Routing stays need-first on a cold night: 6 jackets go to Rain Basera (needs 12),
