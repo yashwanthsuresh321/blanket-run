@@ -43,6 +43,8 @@ test('groups: flattened string, real list, none', () => {
   assert.equal(userFrom(ev('[volunteers coordinators]')).coordinator, true);
   assert.equal(userFrom(ev(['coordinators'])).coordinator, true);
   assert.equal(userFrom(ev(undefined)).coordinator, false);
+  assert.equal(userFrom(ev('[admins]')).admin, true);
+  assert.equal(userFrom(ev('[coordinators]')).admin, undefined);
   assert.equal(userFrom(ev(undefined)).name, 'b@example.com', 'falls back to the email when there is no name');
   assert.equal(userFrom({ requestContext: {} }), null);
 });

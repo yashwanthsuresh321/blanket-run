@@ -117,6 +117,11 @@ export class BlanketRunStack extends cdk.Stack {
     new cognito.CfnUserPoolGroup(this, 'Coordinators', {
       userPoolId: users.userPoolId, groupName: 'coordinators', description: 'May log donations, change needs and run the demo tools',
     });
+    // Admins can do what coordinators do, and choose who is a coordinator. Make someone an admin with:
+    //   aws cognito-idp admin-add-user-to-group --user-pool-id <UserPoolId> --username <email> --group-name admins
+    new cognito.CfnUserPoolGroup(this, 'Admins', {
+      userPoolId: users.userPoolId, groupName: 'admins', description: 'May make people coordinators or remove them',
+    });
 
     const api = new apigw.HttpApi(this, 'Api', {
       description: 'Blanket Run API',
@@ -138,6 +143,12 @@ export class BlanketRunStack extends cdk.Stack {
     // The whole app API (core.js), one function. Reading the state is open to everyone; every other route
     // needs a valid Cognito token, and core.js checks the coordinators group for coordinator routes.
     const app = fn('AppApi', 'router', APP);
+    // Admins list accounts and move people in and out of the coordinators group (people.js).
+    app.addEnvironment('USER_POOL_ID', users.userPoolId);
+    app.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['cognito-idp:ListUsers', 'cognito-idp:ListUsersInGroup', 'cognito-idp:AdminAddUserToGroup', 'cognito-idp:AdminRemoveUserFromGroup'],
+      resources: [users.userPoolArn],
+    }));
     const appIntegration = new HttpLambdaIntegration('AppApiIntegration', app);
     const signedIn = new HttpUserPoolAuthorizer('SignedIn', users, { userPoolClients: [webClient] });
     for (const open of ['/api/state', '/api/rev'])

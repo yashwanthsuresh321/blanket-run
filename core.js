@@ -5,6 +5,7 @@
 // the data, the weather reading and the change counter all live in DynamoDB, so any number of Lambdas
 // can answer side by side.
 const store = require('./store');
+const people = require('./people');
 
 // ---------- weather: on a cold night, shelters that still need things are flagged ----------
 // Routing is not changed: suggest() ranks by remaining need, and every shelter it could pick
@@ -118,7 +119,8 @@ async function tick() {
 }
 
 // ---------- routes ----------
-// Who may call a route: 'any' (reading), 'volunteer' (signed in) or 'coordinator' (in the coordinators group).
+// Who may call a route: 'any' (reading), 'volunteer' (signed in), 'coordinator' (in the coordinators group)
+// or 'admin' (in the admins group).
 // Each change: do it, re-check active runs (an alert when a shelter no longer needs what is on the way,
 // claims that ran out of time), answer. The change counter moves with every activity note, which tells every
 // screen to reload.
@@ -145,6 +147,10 @@ const ROUTES = [
   // Coordinator, demo: many (or two named) volunteers claim one bundle at once
   ['POST', '/demo/race', 'coordinator', change((_, b) => race(b.bundleId, b))],
   ['POST', '/reset', 'coordinator', (_, b, u) => store.reset(u)],
+  // Admin: everyone with an account and their role; make someone a coordinator or take it away
+  ['GET', '/admin/people', 'admin', () => people.people()],
+  ['POST', '/admin/coordinator', 'admin', (_, b, u) => people.setCoordinator({ username: String(b.username || ''), on: b.on === true }, u,
+    (msg, label) => store.note('info', msg, { action: 'set-role', actor: u.name, actorId: u.id || undefined, to: b.on === true ? 'coordinator' : 'volunteer', target: label }))],
 ].map(([method, pattern, who, fn]) => {
   const names = [];
   const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; }) + '/?$');
@@ -157,8 +163,11 @@ async function dispatch(method, path, body = {}, user = null, query = {}) {
   const route = ROUTES.find(r => r.method === method && r.re.test(path));
   if (!route) return { status: 404, body: { code: 'NOT_FOUND', error: 'No such endpoint.' } };
   if (route.who !== 'any' && !(user && user.name)) return { status: 401, body: { code: 'SIGN_IN', error: 'Sign in first.' } };
-  if (route.who === 'coordinator' && !user.coordinator)
+  // Admins can do everything coordinators can.
+  if (route.who === 'coordinator' && !user.coordinator && !user.admin)
     return { status: 403, body: { code: 'COORDINATORS_ONLY', error: 'Only coordinators can do this.' } };
+  if (route.who === 'admin' && !user.admin)
+    return { status: 403, body: { code: 'ADMINS_ONLY', error: 'Only admins can do this.' } };
   const m = path.match(route.re), params = Object.fromEntries(route.names.map((n, i) => [n, decodeURIComponent(m[i + 1])]));
   try {
     const out = await route.fn(params, body && typeof body === 'object' ? body : {}, user, query || {});

@@ -611,6 +611,26 @@ tailwind.config = { theme: { extend: {
   }
   .covered-note { display: flex; align-items: center; gap: 8px; margin: 0 24px 20px; font-size: 14px; color: var(--mute); }
   .covered-note svg { width: 16px; height: 16px; color: var(--moss); flex: none; }
+  .seg.seg3 { grid-template-columns: 1fr 1fr 1fr; }
+  .seg.seg3 .seg-thumb { width: calc(33.333% - 3px); }
+  .seg.seg3[data-on="coordinator"] .seg-thumb { transform: translateX(100%); }
+  .seg.seg3[data-on="admin"] .seg-thumb { transform: translateX(200%); }
+  .asrole { border: 0; padding: 0; margin: 0; }
+  .asrole legend { font-weight: 600; font-size: 14px; margin-bottom: 8px; }
+  .asopts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .asopts button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 6px 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.06); color: rgba(255,255,255,.85); font-weight: 600; font-size: 14px; }
+  .asopts button svg { width: 18px; height: 18px; flex: none; }
+  .asopts button:hover { border-color: rgba(255,255,255,.5); color: #fff; }
+  .asopts button[aria-checked="true"] { background: var(--gold-soft); border-color: var(--gold); color: var(--night); }
+  .asnote { display: flex; align-items: center; gap: 8px; font-size: 14px; color: rgba(255,255,255,.8); }
+  .asnote svg { width: 16px; height: 16px; flex: none; }
+  .psearch { display: flex; gap: 12px; margin-top: 14px; } .psearch .ifield { flex: 1; } .psearch .field { min-height: 44px; }
+  .plist { padding: 4px 24px 16px; }
+  .prow { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); }
+  .prow:first-child { border-top: 0; }
+  .pname { font-weight: 600; } .pmail { font-size: 14px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .paction { min-height: 44px; flex: none; } .paction-none { font-size: 14px; color: var(--mute); flex: none; }
+  @media (max-width: 640px) { .plist { padding: 4px 16px 12px; } .prow { flex-wrap: wrap; } .prow .paction, .prow .paction-none { width: 100%; } .psearch { flex-direction: column; } }
   .sheet-demo .sheet-body { padding-top: 0; }
   .demo-sec { display: flex; flex-direction: column; gap: 14px; padding: 24px 0; }
   .demo-sec + .demo-sec { margin-top: 0; padding-top: 24px; border-top: 1px solid var(--line); }
@@ -676,6 +696,7 @@ tailwind.config = { theme: { extend: {
         <span class="seg-thumb" aria-hidden="true"></span>
         <button role="tab" data-role="volunteer" class="role">Volunteer</button>
         <button role="tab" data-role="coordinator" class="role">Coordinator</button>
+        <button role="tab" data-role="admin" class="role role-admin" hidden>Admin</button>
       </nav>
       <label id="nameBox" class="namechip" title="Change your name">
         <span id="avatar" class="avatar" aria-hidden="true"></span>
@@ -920,7 +941,7 @@ function me() {
   if (!AUTH) return null;
   if (!session) return null;
   const c = claimsOf(session.idToken), g = c['cognito:groups'] || [];
-  return { id: c.sub, name: (c.name || c.email || '').slice(0, 24), email: c.email, coordinator: g.includes('coordinators') };
+  return { id: c.sub, name: (c.name || c.email || '').slice(0, 24), email: c.email, coordinator: g.includes('coordinators'), admin: g.includes('admins') };
 }
 async function cognito(action, body) {
   const r = await fetch(`https://cognito-idp.${AUTH.region}.amazonaws.com/`, { method: 'POST',
@@ -944,10 +965,14 @@ async function signUp(fullName, email, password) {
     UserAttributes: [{ Name: 'email', Value: email }, { Name: 'name', Value: fullName }] });
   await signIn(email, password);
 }
-function signOut() {
+function dropSession() {
   // End the session on Cognito's side too, so the old refresh token can't sign anyone back in.
   if (session && session.refreshToken) cognito('RevokeToken', { ClientId: AUTH.clientId, Token: session.refreshToken }).catch(() => {});
-  session = null; name = ''; needChange = null; authMode = 'in';
+  session = null; name = ''; people = null;
+  try { localStorage.removeItem('br-session'); } catch {}
+}
+function signOut() {
+  dropSession(); needChange = null; authMode = 'in';
   document.querySelectorAll('.authcard input').forEach(i => { i.value = ''; });
   try { localStorage.removeItem('br-session'); } catch {}
   store.set('br-name', ''); role = 'volunteer';
@@ -963,7 +988,8 @@ async function idToken() {
   await refreshing;
   return session ? session.idToken : null;
 }
-const isCoordinator = () => !AUTH || !!(me() && me().coordinator);
+const isCoordinator = () => !AUTH || !!(me() && (me().coordinator || me().admin));   // admins can do what coordinators do
+const isAdmin = () => !!(AUTH && me() && me().admin);
 // Is this run or bundle mine? By account when signed in, by name locally.
 const isMine = (id, nm) => AUTH ? !!(me() && id && id === me().id) : !!nm && nm === name.trim();
 // quiet: codes the caller handles itself, answered as { failed: body } instead of a toast.
@@ -1178,6 +1204,8 @@ function onboarding() {
     </form></section>`;
 }
 let authMode = 'in';            // 'in' or 'up'
+let signInAs = 'volunteer';     // 'volunteer', 'coordinator' or 'admin': checked against the account's groups
+const AS = { volunteer: 'Volunteer', coordinator: 'Coordinator', admin: 'Admin' };
 function authForm() {
   const up = authMode === 'up';
   return `<div class="mt-7 authcard">
@@ -1185,6 +1213,9 @@ function authForm() {
         <button type="button" data-act="authmode" data-v="in" aria-pressed="${!up}">Sign in</button>
         <button type="button" data-act="authmode" data-v="up" aria-pressed="${up}">Create account</button>
       </div>
+      ${up ? '<p class="asnote"><i data-lucide="info"></i>New accounts start as volunteers. An admin can make you a coordinator.</p>'
+        : `<fieldset class="afield asrole"><legend>Signing in as</legend><div class="asopts" role="radiogroup" aria-label="Signing in as">${Object.entries(AS).map(([k, v]) =>
+          `<button type="button" role="radio" data-act="signinas" data-v="${k}" aria-checked="${signInAs === k}"><i data-lucide="${{ volunteer: 'hand-heart', coordinator: 'clipboard-list', admin: 'shield-check' }[k]}"></i>${v}</button>`).join('')}</div></fieldset>`}
       ${up ? `<label class="afield"><span>Your name (shown to coordinators)</span>
         <input id="aName" name="fullname" required maxlength="24" autocomplete="name" placeholder="e.g. Aarav Mehta" class="tin"></label>` : ''}
       <label class="afield"><span>Email</span>
@@ -1306,6 +1337,44 @@ function volunteerView() {
 }
 
 // ---------- coordinator ----------
+// ---------- admin: who is a coordinator ----------
+let people = null, peopleLoading = false;     // null until loaded; [] once loaded
+async function loadPeople() {
+  if (peopleLoading) return;
+  peopleLoading = true;
+  const r = await api('GET', '/admin/people');
+  peopleLoading = false;
+  people = r ? r.people : [];
+  render();
+}
+async function setCoordinator(username, on, btn) {
+  btn.disabled = true;
+  const p = (people || []).find(x => x.username === username);
+  const r = await api('POST', '/admin/coordinator', { username, on });
+  if (r) { if (p) p.role = r.role; say(on ? `${p ? p.name || p.email : 'They'} is now a coordinator.` : `${p ? p.name || p.email : 'They'} is a volunteer again.`); }
+  render();
+}
+function adminView() {
+  if (!people) { loadPeople(); }
+  const ROLE = { admin: ['Admin', 't-navy'], coordinator: ['Coordinator', 't-gold'], volunteer: ['Volunteer', 't-grey'] };
+  const rows = (people || []).map(p => `<li class="prow" data-q="${esc((p.name + ' ' + p.email).toLowerCase())}">
+      <span class="ravatar">${esc(initial(p.name || p.email))}</span>
+      <div class="min-w-0 flex-1"><p class="pname">${esc(p.name || '(no name)')}${me() && p.email === me().email ? ' <span class="text-mute font-normal">(you)</span>' : ''}</p><p class="pmail">${esc(p.email)}</p></div>
+      <span class="act-tag ${ROLE[p.role][1]}">${ROLE[p.role][0]}</span>
+      ${p.role === 'admin' ? '<span class="paction-none">Always a coordinator</span>'
+        : p.role === 'coordinator' ? `<button type="button" class="btn btn-line paction" data-act="coord" data-u="${esc(p.username)}" data-on="0">Remove coordinator</button>`
+        : `<button type="button" class="btn btn-night paction" data-act="coord" data-u="${esc(p.username)}" data-on="1">Make coordinator</button>`}
+    </li>`).join('');
+  const n = r => (people || []).filter(p => p.role === r).length;
+  return `<div class="dash-top"><div><h1 class="wide">People</h1><p>Choose who can coordinate the drive. Everyone who creates an account starts as a volunteer.</p></div></div>
+    <section class="panel mt-6"><div class="panel-head"><div class="ph-row"><h2><i data-lucide="users" class="ph-ico"></i>Accounts</h2>
+      <span class="ph-count">${people ? `${n('admin')} admin${n('admin') === 1 ? '' : 's'}, ${n('coordinator')} coordinator${n('coordinator') === 1 ? '' : 's'}, ${n('volunteer')} volunteer${n('volunteer') === 1 ? '' : 's'}` : ''}</span></div>
+      <p>A change takes effect the next time that person signs in, or within the hour.</p>
+      <div class="psearch"><div class="ifield"><i data-lucide="search"></i><input id="peopleQ" class="field" type="search" placeholder="Search by name or email" autocomplete="off" aria-label="Search people"></div>
+        <button type="button" data-act="people-reload" class="locbtn"><i data-lucide="refresh-cw"></i>Refresh</button></div></div>
+      <ul class="plist">${people ? rows || '<li class="empty">No accounts yet.</li>' : '<li class="empty">Loading…</li>'}</ul></section>`;
+}
+
 function coordinatorView() {
   const runs = S.runs.map(r => `
     <li class="rrow">
@@ -1602,10 +1671,10 @@ function paintDeadline(el) {
 let auditItems = [], auditMore = false;
 const ACTION = { claim: 'Claimed', 'claim-rejected': 'Too late', deliver: 'Delivered', 'deliver-confirmed': 'Delivered anyway', release: 'Returned',
   expire: 'Expired', reroute: 'Re-routed', alert: 'Alerted', 'set-need': 'Need changed', 'add-bundle': 'Donation logged', 'add-shelter': 'Shelter added',
-  reset: 'Reset', seed: 'Demo data' };
+  reset: 'Reset', seed: 'Demo data', 'set-role': 'Role changed' };
 // Tag colour for each kind of event in the history.
 const TONE = { claim: 'navy', reroute: 'navy', 'claim-rejected': 'brick', alert: 'brick', deliver: 'moss', 'deliver-confirmed': 'moss',
-  'add-bundle': 'moss', 'add-shelter': 'moss', 'set-need': 'gold', expire: 'amber', release: 'grey', reset: 'grey', seed: 'grey' };
+  'add-bundle': 'moss', 'add-shelter': 'moss', 'set-need': 'gold', 'set-role': 'navy', expire: 'amber', release: 'grey', reset: 'grey', seed: 'grey' };
 async function loadAudit(older) {
   const before = older && auditItems.length ? `&before=${auditItems[auditItems.length - 1].id}` : '';
   if (!older) { auditItems = []; $('#auditCount').textContent = ''; $('#auditRows').innerHTML = '<tr class="a-empty"><td colspan="4">Loading…</td></tr>'; }
@@ -1698,16 +1767,19 @@ function growBar(el) {
 
 function chrome() {                      // header bits that live outside #main
   if (!isCoordinator()) role = 'volunteer';            // only coordinators get the coordinator view
+  if (role === 'admin' && !isAdmin()) role = isCoordinator() ? 'coordinator' : 'volunteer';
   $('#roles').style.display = isCoordinator() ? '' : 'none';
+  $('#roles').classList.toggle('seg3', isAdmin());
+  $('#roles .role-admin').hidden = !isAdmin();
   $('#roles').dataset.on = role;
   document.querySelectorAll('.role').forEach(b => b.setAttribute('aria-selected', b.dataset.role === role));
   if (AUTH) {
     const u = me();
     $('#nameBox').style.display = 'none';
     $('#acctBox').style.display = u ? '' : 'none';
-    if (u && $('#acctBox').dataset.who !== u.id + u.coordinator) {
-      $('#acctBox').dataset.who = u.id + u.coordinator;
-      const chip = u.coordinator ? '<span class="rolechip">Coordinator</span>' : '';
+    if (u && $('#acctBox').dataset.who !== u.id + u.coordinator + u.admin) {
+      $('#acctBox').dataset.who = u.id + u.coordinator + u.admin;
+      const chip = u.admin ? '<span class="rolechip">Admin</span>' : u.coordinator ? '<span class="rolechip">Coordinator</span>' : '';
       // Wide screens: avatar, name, role and Sign out in a row. Phones: the avatar opens a small menu.
       $('#acctBox').innerHTML = `
         <div class="acct-wide"><span class="avatar" aria-hidden="true">${esc(initial(u.name))}</span><span class="acct-name">${esc(u.name)}</span>${chip}
@@ -1736,7 +1808,7 @@ function render() {
   pendingRender = false;
   chrome();
   $('#bands').innerHTML = coldBanner() + flow();
-  $('#main').innerHTML = role === 'volunteer' ? volunteerView() : coordinatorView();
+  $('#main').innerHTML = role === 'volunteer' ? volunteerView() : role === 'admin' ? adminView() : coordinatorView();
   syncSheets();
   syncRace();
   syncDemo();
@@ -1856,6 +1928,9 @@ document.addEventListener('click', async e => {
     m.hidden = !open; el.setAttribute('aria-expanded', open);
     if (open) m.querySelector('[role=menuitem]').focus();
   }
+  else if (act === 'signinas') { signInAs = el.dataset.v; document.querySelectorAll('[data-act=signinas]').forEach(b => b.setAttribute('aria-checked', b === el)); }
+  else if (act === 'coord') setCoordinator(el.dataset.u, el.dataset.on === '1', el);
+  else if (act === 'people-reload') { people = null; render(); }
   else if (act === 'authmode') { authMode = el.dataset.v; pendingRender = false; $('#main').innerHTML = volunteerView(); lucide.createIcons(); syncMap(); }
   else if (act === 'locate') locate(el);
   else if (act === 'pin') { pinning = pinning && pinning.key === el.dataset.key ? null : { key: el.dataset.key, kind: el.dataset.kind, id: el.dataset.id, name: el.dataset.name }; syncMap(); }
@@ -1889,8 +1964,17 @@ document.addEventListener('submit', async e => {
     try {
       if (authMode === 'up') await signUp(String(d.fullname || '').trim().slice(0, 24), d.email.trim(), d.password);
       else await signIn(d.email.trim(), d.password);
+      const want = authMode === 'up' ? 'volunteer' : signInAs, u = me();
+      const allowed = want === 'volunteer' || (want === 'coordinator' && (u.coordinator || u.admin)) || (want === 'admin' && u.admin);
+      if (!allowed) {   // the account doesn't have that role: end the session again and say so
+        dropSession();
+        bad(want === 'admin' ? 'This account is not an admin. Sign in as a volunteer or coordinator.'
+          : 'This account is not a coordinator yet. Ask an admin to make you one, or sign in as a volunteer.');
+        btn.disabled = false; return;
+      }
+      role = want; store.set('br-role', role);
       pendingRender = false; document.activeElement && document.activeElement.blur();
-      say(`Signed in as ${me().name}.`); return render();
+      say(`Signed in as ${u.name}${want === 'volunteer' ? '' : ` (${AS[want].toLowerCase()})`}.`); return render();
     } catch (x) { bad(x.message); btn.disabled = false; return; }
   }
   if (f.id === 'nameForm') {
@@ -1925,6 +2009,11 @@ setInterval(() => document.querySelectorAll('[data-deadline]').forEach(paintDead
 $('#dPoint').addEventListener('input', e => {
   const v = e.target.value.trim().toLowerCase();
   document.querySelectorAll('#pointChips .pchip').forEach(c => c.setAttribute('aria-pressed', c.dataset.v.toLowerCase() === v));
+});
+document.addEventListener('input', e => {
+  if (e.target.id !== 'peopleQ') return;
+  const q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll('.prow').forEach(r => { r.hidden = !!q && !r.dataset.q.includes(q); });
 });
 $('#name').value = name;
 $('#name').addEventListener('input', e => { name = e.target.value; store.set('br-name', name); $('#avatar').textContent = initial(name); });

@@ -26,7 +26,9 @@ export function userFrom(event) {
   if (!c || !c.sub) return null;
   const raw = c['cognito:groups'];
   const groups = Array.isArray(raw) ? raw : String(raw || '').replace(/^\[|\]$/g, '').split(/[\s,]+/).filter(Boolean);
-  return { id: c.sub, name: String(c.name || c.email || 'Volunteer').slice(0, 24), coordinator: groups.includes('coordinators') };
+  const user = { id: c.sub, name: String(c.name || c.email || 'Volunteer').slice(0, 24), coordinator: groups.includes('coordinators') };
+  if (groups.includes('admins')) user.admin = true;
+  return user;
 }
 
 // `getCore` resolves to core.js here, or to a fake in tests.
