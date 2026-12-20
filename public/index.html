@@ -638,7 +638,10 @@ async function signUp(fullName, email, password) {
   await signIn(email, password);
 }
 function signOut() {
-  session = null; name = ''; needChange = null;
+  // End the session on Cognito's side too, so the old refresh token can't sign anyone back in.
+  if (session && session.refreshToken) cognito('RevokeToken', { ClientId: AUTH.clientId, Token: session.refreshToken }).catch(() => {});
+  session = null; name = ''; needChange = null; authMode = 'in';
+  document.querySelectorAll('.authcard input').forEach(i => { i.value = ''; });
   try { localStorage.removeItem('br-session'); } catch {}
   store.set('br-name', ''); role = 'volunteer';
   render();
@@ -688,6 +691,11 @@ function say(text, kind = 'ok') {
   t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
 }
+// Sign-in fields start read-only so the browser does not fill a saved account in by itself when the page
+// opens (for example right after someone signs out). They unlock the moment a person taps or tabs into them.
+const unlock = e => { const i = e.target.closest && e.target.closest('input[data-unlock]'); if (i) { i.removeAttribute('readonly'); i.removeAttribute('data-unlock'); } };
+document.addEventListener('pointerdown', unlock, true);
+document.addEventListener('focusin', unlock, true);
 function closeAcctMenu() {
   document.querySelectorAll('.acct-menu').forEach(m => { m.hidden = true; });
   document.querySelectorAll('[data-act="acctmenu"]').forEach(b => b.setAttribute('aria-expanded', 'false'));
@@ -844,10 +852,10 @@ function authForm() {
       ${up ? `<label class="afield"><span>Your name (shown to coordinators)</span>
         <input id="aName" name="fullname" required maxlength="24" autocomplete="name" placeholder="e.g. Aarav Mehta" class="tin"></label>` : ''}
       <label class="afield"><span>Email</span>
-        <input id="aEmail" name="email" type="email" required autocomplete="email" inputmode="email" placeholder="you@example.com" class="tin" aria-describedby="authErr"></label>
+        <input id="aEmail" name="email" type="email" required autocomplete="off" readonly data-unlock inputmode="email" placeholder="you@example.com" class="tin" aria-describedby="authErr"></label>
       <label class="afield"><span>Password</span>
         <span class="apass">
-          <input id="aPass" name="password" type="password" required minlength="8" autocomplete="${up ? 'new-password' : 'current-password'}" placeholder="${up ? 'Password (8 or more characters)' : 'Your password'}" class="tin" aria-describedby="authErr">
+          <input id="aPass" name="password" type="password" required minlength="8" autocomplete="${up ? 'new-password' : 'off'}" readonly data-unlock placeholder="${up ? 'Password (8 or more characters)' : 'Your password'}" class="tin" aria-describedby="authErr">
           <button type="button" data-act="peek" class="apeek" aria-label="Show password" aria-pressed="false"><i data-lucide="eye"></i></button>
         </span></label>
       <p id="authErr" class="autherr" role="alert" aria-live="polite"></p>
