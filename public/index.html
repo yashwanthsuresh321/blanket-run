@@ -377,6 +377,88 @@ tailwind.config = { theme: { extend: {
   .autherr svg { width: 18px; height: 18px; flex: none; }
   .welcome .btn-gold { min-height: 44px; font-size: 16px; }
 
+  /* ---- Volunteer home and run ticket (Stitch design, 2026-12) ---- */
+  .panel { border-radius: 16px; }
+  .panel-head { padding: 24px 24px 14px; }
+  .panel-head h2 { font-size: 20px; line-height: 26px; }
+  .panel-head p { font-size: 14px; line-height: 21px; margin-top: 4px; }
+  .idle { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 24px; gap: 16px; }
+  .idle-ico { width: 44px; height: 44px; border-radius: 50%; background: var(--fog); border: 0; }
+  .idle p:first-child { font-stretch: 116%; font-size: 20px; line-height: 26px; }
+  .idle .text-mute { font-size: 16px; line-height: 24px; }
+  .grp { margin: 0 24px; border-top: 1px solid var(--line); padding: 14px 0 6px; }
+  .grp-h { padding: 0 0 4px; font-stretch: 116%; font-size: 18px; line-height: 24px; gap: 8px; }
+  .grp-h svg { width: 20px; height: 20px; color: var(--night); }
+  .grp ul > li + li { border-top: 1px solid var(--line); }
+  .prow { padding: 8px 0; gap: 16px; font-size: 16px; }
+  .picon { width: 40px; height: 40px; border-radius: 12px; }
+  .picon svg { width: 20px; height: 20px; }
+  .pnum { font-stretch: 116%; font-weight: 600; font-size: 24px; line-height: 28px; font-variant-numeric: tabular-nums; }
+  .prow .btn-sm { min-height: 44px; padding: 8px 24px; font-size: 16px; }
+  .withchip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 16px; border-radius: 999px; background: #E3F2EA; color: var(--night); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .withchip i { width: 8px; height: 8px; border-radius: 50%; background: var(--moss); }
+  .panel > .empty { margin: 0 24px; padding: 16px 0 22px; border-top: 1px solid var(--line); }
+  .srow { margin: 0 24px; padding: 16px 0; border-top: 1px solid var(--line); }
+  .srow > div:first-child .font-semibold { font-stretch: 116%; font-size: 16px; }
+  .meter { height: 8px; background: var(--fog); }
+  .nstatus { font-size: 14px; }
+  .tag-cold { color: var(--night); background: #E4E8F1; }
+  .ticket { border-radius: 24px; box-shadow: 0 26px 50px -30px rgba(23,33,58,.75); background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,.03) 0 1px, transparent 1px 10px); }
+  .tk-head { padding: 28px 32px 8px; }
+  .tk-title { font-size: 14px; font-weight: 600; color: rgba(255,255,255,.8); }
+  .tk-no { font-size: 12px; font-weight: 600; color: #fff; border-color: rgba(255,255,255,.35); padding: 4px 16px; font-variant-numeric: tabular-nums; }
+  .route { padding: 12px 32px 16px; }
+  .stop { gap: 20px; padding: 10px 0 14px; }
+  .stop:first-child::after { left: 9px; top: 38px; bottom: -18px; border-left-color: rgba(255,255,255,.3); }
+  .pin { width: 20px; height: 20px; margin-top: 8px; }
+  .pin-a { border: 2px solid #fff; background: var(--night); }
+  .pin-b { box-shadow: 0 0 0 5px rgba(244,165,28,.25); }
+  .pin-off { border: 2px solid var(--gold); background: var(--night); box-shadow: none; }
+  .stop-main { font-stretch: 116%; font-size: 24px; line-height: 30px; letter-spacing: -0.15px; }
+  .stop-main.stop-first { font-size: 32px; line-height: 38px; letter-spacing: -0.25px; }
+  .stop-sub { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 16px; line-height: 24px; color: rgba(255,255,255,.85); }
+  .stop-sub svg { width: 18px; height: 18px; flex: none; color: var(--gold); }
+  .stop-sub b { color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .stop-warn { color: var(--gold); font-weight: 600; }
+  .tk-meta { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 0 32px; padding: 16px 0 24px; border-top: 1px solid rgba(255,255,255,.15); }
+  .tk-meta .deadline { gap: 8px; font-size: 14px; color: rgba(255,255,255,.85); }
+  .tk-meta .deadline svg { width: 18px; height: 18px; color: var(--gold); }
+  .tk-meta .deadline:first-child:not([data-deadline]) svg { color: rgba(255,255,255,.7); }
+  .tk-meta .deadline b { color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tk-meta .deadline.soon, .tk-meta .deadline.soon b { color: #FFC266; }
+  .perf { margin: 0 12px; border-top-color: rgba(255,255,255,.25); }
+  .perf::before, .perf::after { top: -13px; width: 24px; height: 24px; }
+  .perf::before { left: -24px; } .perf::after { right: -24px; }
+  .tk-foot { padding: 24px 32px 28px; }
+  .slider { height: 64px; background: rgba(255,255,255,.15); border-color: rgba(255,255,255,.25); }
+  .slider-fill { width: 64px; background: rgba(244,165,28,.25); }
+  .slider-text { padding-left: 48px; font-size: 16px; font-weight: 600; color: #fff; }
+  .slider-knob { width: 56px; height: 56px; }
+  .tk-link { min-height: 44px; margin-top: 12px; color: rgba(255,255,255,.8); }
+  .tk-alert { gap: 8px; padding: 16px; border-radius: 12px; background: var(--gold-soft); border-color: rgba(244,165,28,.4); color: var(--gold-deep); font-size: 14px; line-height: 21px; }
+  .tk-alert svg { color: var(--gold-deep); }
+  .tk-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+  .tk-actions .btn { width: 100%; min-height: 44px; font-size: 16px; }
+  .tk-actions .btn-dark-line { border-color: rgba(255,255,255,.35); }
+  .tk-actions:first-child { margin-top: 0; }
+  @media (max-width: 640px) {
+    .tk-head { padding: 24px 24px 8px; } .route { padding: 8px 24px 12px; } .tk-meta { margin: 0 24px; flex-direction: column; }
+    .tk-foot { padding: 16px 24px 24px; } .stop-main.stop-first { font-size: 26px; line-height: 32px; }
+    .grp, .srow, .panel > .empty { margin: 0 16px; } .panel-head { padding: 20px 16px 12px; }
+  }
+  .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0 16px; }
+  .sec-head h2 { font-stretch: 116%; font-weight: 600; font-size: 20px; line-height: 26px; }
+  .sec-head span { font-size: 12px; font-weight: 600; color: var(--mute); white-space: nowrap; }
+  .ocards { display: grid; gap: 16px; }
+  @media (min-width: 768px) { .ocards { grid-template-columns: 1fr 1fr; } }
+  .ocard { display: flex; flex-direction: column; gap: 8px; padding: 24px; background: #fff; border: 1px solid var(--line); border-radius: 16px; }
+  .ocard header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .ocard h3 { font-stretch: 116%; font-weight: 600; font-size: 16px; }
+  .ocard header span { font-size: 12px; font-weight: 600; color: var(--mute); font-variant-numeric: tabular-nums; }
+  .ocard p { display: flex; align-items: center; gap: 4px; font-size: 14px; color: var(--mute); }
+  .ocard p svg { width: 18px; height: 18px; color: var(--night); }
+  .ocard b { color: var(--night); font-variant-numeric: tabular-nums; }
+
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -755,7 +837,8 @@ function need(s, t, editable) {
   const way = orig ? Math.round(Math.min(n.onTheWay, n.qty) / orig * 100) : 0;
   const status = n.qty === 0
     ? (n.original ? '<span class="text-moss font-medium inline-flex items-center gap-1"><i data-lucide="check" class="w-3.5 h-3.5"></i>Covered</span>' : 'None needed')
-    : (n.onTheWay ? `${n.onTheWay} on the way` : '');
+    : editable ? (n.onTheWay ? `${n.onTheWay} on the way` : '')
+    : `${n.qty} of ${orig} still needed${n.onTheWay ? ` · ${n.onTheWay} on the way` : ''}`;
   const head = editable ? `
     <div class="flex items-center justify-between gap-3">
       <span class="ntype"><i data-lucide="${ICON[t]}"></i>${CAP[t]}</span>
@@ -887,9 +970,9 @@ function ticket(mine) {
   const fresh = lastRunId !== undefined && mine.id !== lastRunId;
   const T = LABEL[mine.type], a = mine.alert;
   const dest = a
-    ? `<div class="stop-main"><s>${esc(a.from)}</s></div><div class="stop-sub text-marigold">No longer needs ${T}</div>`
+    ? `<div class="stop-main"><s>${esc(a.from)}</s></div><div class="stop-sub stop-warn"><i data-lucide="circle-alert"></i><span>No longer needs ${T}</span></div>`
     : mine.shelterName
-      ? `<div class="stop-main">${esc(mine.shelterName)}</div><div class="stop-sub">Drop them off here</div>`
+      ? `<div class="stop-main">${esc(mine.shelterName)}</div><div class="stop-sub"><i data-lucide="house"></i><span>Drop them off here</span></div>`
       : `<div class="stop-main text-white/60">No shelter yet</div><div class="stop-sub">You'll be routed as soon as a shelter asks for ${T}.</div>`;
   let foot;
   const nc = needChange && needChange.runId === mine.id ? needChange : null;
@@ -897,7 +980,7 @@ function ticket(mine) {
   if (nc && !a) foot = `
     <div class="tk-alert" role="alert"><i data-lucide="triangle-alert"></i>
       <p>${esc(nc.error)}${nc.altName ? ` <b>${esc(nc.altName)}</b> still needs ${T}.` : ''}</p></div>
-    <div class="flex flex-wrap gap-2 mt-3">
+    <div class="tk-actions">
       ${nc.altName ? `<button data-act="reroute" data-id="${mine.id}" data-alt="${esc(nc.altName)}" class="btn btn-gold">Go to ${esc(nc.altName)}</button>` : ''}
       <button data-act="deliver-anyway" data-id="${mine.id}" class="btn btn-dark-line">I'm here, deliver all ${mine.qty}</button>
       <button data-act="release" data-id="${mine.id}" class="btn btn-dark-line">Return bundle</button>
@@ -905,26 +988,41 @@ function ticket(mine) {
   else if (a) foot = `
     <div class="tk-alert" role="alert"><i data-lucide="triangle-alert"></i>
       <p>${a.altName ? `<b>${esc(a.altName)}</b> still needs ${T}. Take them there instead?` : `No other shelter needs ${T} right now. Return the bundle so it can go out later.`}</p></div>
-    <div class="flex flex-wrap gap-2 mt-3">
+    <div class="tk-actions">
       ${a.altName ? `<button data-act="reroute" data-id="${mine.id}" data-alt="${esc(a.altName)}" class="btn btn-gold">Go to ${esc(a.altName)}</button>` : ''}
       <button data-act="release" data-id="${mine.id}" class="btn btn-dark-line">Return bundle</button>
     </div>`;
   else if (mine.shelterName) foot = `${slider(mine.id)}<button data-act="release" data-id="${mine.id}" class="tk-link">Can't make it? Return the bundle</button>`;
-  else foot = `<button data-act="release" data-id="${mine.id}" class="btn btn-dark-line">Return bundle</button>`;
+  else foot = `<div class="tk-actions"><button data-act="release" data-id="${mine.id}" class="btn btn-dark-line">Return bundle</button></div>`;
   return `<section class="ticket ${fresh ? 'ticket-in' : ''}" aria-labelledby="tkTitle">
     <div class="tk-head"><h2 id="tkTitle" class="tk-title">Your run</h2><span class="tk-no">Bundle #${mine.bundleId}</span></div>
     <ol class="route">
-      <li class="stop"><span class="pin pin-a"></span><div><div class="stop-main">${esc(mine.point)}</div><div class="stop-sub">Pick up ${mine.qty} ${T}</div></div></li>
+      <li class="stop"><span class="pin pin-a"></span><div><div class="stop-main stop-first">${esc(mine.point)}</div><div class="stop-sub"><i data-lucide="${ICON[mine.type]}"></i><span>Pick up <b>${mine.qty}</b> ${T}</span></div></div></li>
       <li class="stop"><span class="pin pin-b ${a ? 'pin-off' : ''}"></span><div>${dest}</div></li>
     </ol>
-    <div class="flex flex-wrap gap-x-4 gap-y-1 px-6 sm:px-7 pb-3">${runKm(mine) != null && !a ? `<span class="deadline"><i data-lucide="route"></i>${fmtKm(runKm(mine))} from pickup to shelter</span>` : ''}${deadline(mine)}</div>
+    <div class="tk-meta">${runKm(mine) != null ? `<span class="deadline"><i data-lucide="route"></i><span><b>${fmtKm(runKm(mine))}</b> from pickup to shelter</span></span>` : ''}${deadline(mine)}</div>
     <div class="perf" aria-hidden="true"></div>
     <div class="tk-foot">${foot}</div></section>`;
 }
 
+// While on a run: the other shelters that still need this kind of item, nearest to the pickup first.
+function otherShelters(mine) {
+  const t = mine.type, from = pointAt(mine.point);
+  const list = S.shelters.filter(s => s.id !== mine.shelterId)
+    .map(s => ({ s, left: s.needs[t].qty - s.needs[t].onTheWay, d: km(from, shelterAt(s.id)) }))
+    .filter(x => x.left > 0)
+    .sort((x, y) => (x.d ?? 1e9) - (y.d ?? 1e9));
+  if (!list.length) return '';
+  return `<section aria-labelledby="otherH">
+    <div class="sec-head"><h2 id="otherH">Other shelters needing ${LABEL[t]} tonight</h2><span>${list.length} open</span></div>
+    <div class="ocards">${list.map(({ s, left, d }) => `<article class="ocard">
+      <header><h3>${esc(s.name)}</h3>${d != null ? `<span>${fmtKm(d)}</span>` : ''}</header>
+      <p><i data-lucide="${ICON[t]}"></i><span>Still needs <b>${left}</b> ${LABEL[t]}</span></p></article>`).join('')}</div></section>`;
+}
+
 function volunteerView() {
   const me = name.trim(), mine = myRun(), canClaim = me && !mine;
-  const top = !me ? onboarding() : mine ? ticket(mine) : idle(me);
+  const top = !me ? onboarding() : mine ? ticket(mine) + otherShelters(mine) : idle(me);
   const open = S.bundles.filter(b => b.status !== 'DELIVERED');
   const points = [...new Set(open.map(b => b.point))];
   const hint = !me ? (AUTH ? 'Sign in above to claim one.' : 'Add your name above to claim one.')
@@ -935,10 +1033,10 @@ function volunteerView() {
     const n = takeQty(b);
     const right = free
       ? `<button data-act="claim" data-id="${b.id}" data-qty="${n}" class="btn btn-night btn-sm" ${canClaim ? '' : 'disabled'} aria-label="Claim ${n} ${LABEL[b.type]} at ${esc(b.point)}">${n < b.qty ? `Claim ${n}` : 'Claim'}</button>`
-      : `<span class="text-[.9375rem]">${isMine(b.claimedById, b.claimed_by) ? 'Your run' : 'With ' + esc(b.claimed_by)}</span>`;
+      : `<span class="withchip"><i></i>${isMine(b.claimedById, b.claimed_by) ? 'Your run' : 'With ' + esc(b.claimed_by)}</span>`;
     return `<li class="prow ${free ? '' : 'is-taken'} ${isNew('b' + b.id) ? 'is-new' : ''}">
       <span class="picon"><i data-lucide="${ICON[b.type]}"></i></span>
-      <span class="flex-1"><b class="num">${b.qty}</b> ${LABEL[b.type]}${free ? ' waiting' : ' on the road'}</span>${right}</li>`;
+      <span class="flex-1"><b class="pnum">${b.qty}</b> ${LABEL[b.type]}${free ? ' waiting' : ' on the road'}</span>${right}</li>`;
   };
   const groups = points.map(p => {
     const items = open.filter(b => b.point === p).sort((x, y) => (x.status !== 'AVAILABLE') - (y.status !== 'AVAILABLE'));
@@ -1214,7 +1312,7 @@ function deadline(r) {
 function paintDeadline(el) {
   const left = Math.round((Date.parse(el.dataset.deadline) - Date.now()) / 60000);
   el.classList.toggle('soon', left <= 10);
-  el.lastElementChild.textContent = left > 0 ? `Deliver within ${left} min or it goes back to the pool` : 'Time is up: going back to the pool';
+  el.lastElementChild.innerHTML = left > 0 ? `Deliver within <b>${left} min</b> or it goes back to the pool` : 'Time is up: going back to the pool';
 }
 
 // ---------- history (audit trail) ----------
