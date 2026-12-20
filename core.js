@@ -108,6 +108,38 @@ async function race(bundleId, { count, names } = {}) {
   return { ms, holders, released: winners.length > 0, results: results.map(({ who, runId, ...r }) => r) };
 }
 
+// ---------- volunteers, for coordinators ----------
+// Everyone who has claimed or delivered tonight, from the history, joined with their account when the user pool
+// is available: claims, deliveries, returns, expired claims and when they were last active.
+async function volunteers() {
+  const rows = new Map(), key = a => a.actorId || 'name:' + a.actor;
+  let before, pages = 0;
+  do {
+    const page = await store.audit({ before, limit: 500 });
+    for (const a of page.items) {
+      if (!a.actor || !['claim', 'deliver', 'deliver-confirmed', 'release', 'expire'].includes(a.action)) continue;
+      if (String(a.actorId || '').startsWith('demo:')) continue;
+      const k = key(a);
+      const r = rows.get(k) || { id: a.actorId, name: a.actor, email: '', claims: 0, deliveries: 0, returns: 0, expired: 0, lastActive: a.ts };
+      if (a.action === 'claim') r.claims++;
+      else if (a.action === 'release') r.returns++;
+      else if (a.action === 'expire') r.expired++;
+      else r.deliveries++;
+      if (a.ts > r.lastActive) r.lastActive = a.ts;
+      rows.set(k, r);
+    }
+    before = page.more ? page.items[page.items.length - 1].id : null;
+  } while (before && ++pages < 10);
+  let accounts = [];
+  try { accounts = (await people.people()).people; } catch { /* no user pool here: history only */ }
+  for (const p of accounts) {
+    const r = rows.get(p.sub);
+    if (r) Object.assign(r, { email: p.email, role: p.role, name: p.name || r.name, since: p.since });
+    else if (p.role === 'volunteer') rows.set(p.sub, { id: p.sub, name: p.name || p.email, email: p.email, role: p.role, since: p.since, claims: 0, deliveries: 0, returns: 0, expired: 0, lastActive: null });
+  }
+  return { volunteers: [...rows.values()].sort((a, b) => (b.lastActive || '').localeCompare(a.lastActive || '') || a.name.localeCompare(b.name)) };
+}
+
 // ---------- every few minutes (EventBridge on AWS, a timer locally) ----------
 // Release claims that ran out of time, and read the forecast when the last reading is 30 minutes old.
 async function tick() {
@@ -147,6 +179,8 @@ const ROUTES = [
   // Coordinator, demo: many (or two named) volunteers claim one bundle at once
   ['POST', '/demo/race', 'coordinator', change((_, b) => race(b.bundleId, b))],
   ['POST', '/reset', 'coordinator', (_, b, u) => store.reset(u)],
+  // Coordinator: each volunteer with their claims and deliveries
+  ['GET', '/volunteers', 'coordinator', () => volunteers()],
   // Admin: everyone with an account and their role; make someone a coordinator or take it away
   ['GET', '/admin/people', 'admin', () => people.people()],
   ['POST', '/admin/coordinator', 'admin', (_, b, u) => people.setCoordinator({ username: String(b.username || ''), on: b.on === true }, u,

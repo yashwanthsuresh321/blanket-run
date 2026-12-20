@@ -44,7 +44,7 @@ async function people() {
   const rank = { admin: 0, coordinator: 1, volunteer: 2 };
   return {
     people: users.map(u => ({
-      username: u.Username, name: attr(u, 'name'), email: attr(u, 'email'), since: u.UserCreateDate,
+      username: u.Username, sub: attr(u, 'sub'), name: attr(u, 'name'), email: attr(u, 'email'), since: u.UserCreateDate,
       role: admins.has(u.Username) ? 'admin' : coords.has(u.Username) ? 'coordinator' : 'volunteer',
     })).sort((a, b) => rank[a.role] - rank[b.role] || (a.name || a.email).localeCompare(b.name || b.email)),
   };

@@ -407,7 +407,8 @@ tailwind.config = { theme: { extend: {
   .picon { width: 40px; height: 40px; border-radius: 12px; }
   .picon svg { width: 20px; height: 20px; }
   .pnum { font-stretch: 116%; font-weight: 600; font-size: 24px; line-height: 28px; font-variant-numeric: tabular-nums; }
-  .prow .btn-sm { min-height: 44px; padding: 8px 24px; font-size: 16px; }
+  .prow .btn-sm { min-height: 44px; width: 112px; padding: 8px 12px; font-size: 16px; flex: none; }
+  .prow .withchip { width: 112px; justify-content: center; flex: none; }
   .withchip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 16px; border-radius: 999px; background: #E4EEE3; color: var(--ink); font-size: 12px; font-weight: 600; white-space: nowrap; }
   .withchip i { width: 8px; height: 8px; border-radius: 50%; background: var(--moss); }
   .panel > .empty { margin: 0 24px; padding: 16px 0 22px; border-top: 1px solid var(--line); }
@@ -639,30 +640,29 @@ tailwind.config = { theme: { extend: {
   .asnote svg { width: 16px; height: 16px; flex: none; }
   .psearch { display: flex; gap: 12px; margin-top: 14px; } .psearch .ifield { flex: 1; } .psearch .field { min-height: 44px; }
   .plist { padding: 4px 24px 16px; }
-  .prow { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); }
-  .prow:first-child { border-top: 0; }
+  .urow { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); }
+  .urow:first-child { border-top: 0; }
   .pname { font-weight: 600; } .pmail { font-size: 14px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .paction { min-height: 44px; flex: none; } .paction-none { font-size: 14px; color: var(--mute); flex: none; }
-  @media (max-width: 640px) { .plist { padding: 4px 16px 12px; } .prow { flex-wrap: wrap; } .prow .paction, .prow .paction-none { width: 100%; } .psearch { flex-direction: column; } }
+  @media (max-width: 640px) { .plist { padding: 4px 16px 12px; } .urow { flex-wrap: wrap; } .urow .paction, .urow .paction-none { width: 100%; } .psearch { flex-direction: column; } }
   .sheet-demo .sheet-body { padding-top: 0; }
 
   /* Drive progress ring */
   .flow2 { display: flex; align-items: center; gap: 28px; }
-  .ring { position: relative; width: 112px; height: 112px; flex: none; }
-  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
-  .ring circle { fill: none; stroke-width: 12; stroke-linecap: round; }
-  .ring-track { stroke: var(--rule); }
-  .ring-arc { transition: stroke-dasharray 1s var(--ease); animation: ringin 1.2s var(--ease); }
-  .ring-del { stroke: var(--gold); }
-  .ring-road { stroke: var(--blush, #EECAC1); }
+  .dring { position: relative; width: 112px; height: 112px; flex: none; }
+  .dring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .dring circle { fill: none; stroke-width: 12; stroke-linecap: round; }
+  .dring-track { stroke: var(--rule); }
+  .dring-arc { transition: stroke-dasharray 1s var(--ease); animation: ringin 1.2s var(--ease); }
+  .dring-del { stroke: var(--gold); }
+  .dring-road { stroke: var(--blush, #EECAC1); }
   @keyframes ringin { from { stroke-dasharray: 0 100; } }
-  .ring-mid { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1.1; }
-  .ring-mid b { font-size: 24px; } .ring-mid span { font-size: 12px; color: var(--mute); font-weight: 600; }
+  .dring-mid { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1.1; }
+  .dring-mid b { font-size: 24px; } .dring-mid span { font-size: 12px; color: var(--mute); font-weight: 600; }
   .flow2 .fkeys { margin-top: 0; flex: 1; }
-  .fkey { padding: 10px 16px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--rule); transition: transform .25s var(--ease), box-shadow .25s; }
-  .fkey:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -14px rgba(60,77,62,.5); }
   .seg-road { background: var(--blush, #EECAC1) !important; }
-  @media (max-width: 640px) { .flow2 { gap: 14px; } .ring { width: 92px; height: 92px; } .ring-mid b { font-size: 20px; } .fkey { padding: 8px 10px; } }
+  @media (max-width: 640px) { .flow2 { gap: 14px; } .dring { width: 92px; height: 92px; } .dring-mid b { font-size: 20px; } }
+  .dring:focus, .dring:focus-visible { outline: none; }
 
   /* Watermelon-style effects: shimmer on the main buttons, a spotlight border that follows the pointer on
      panels, a click ripple, and a soft rise-in for the page. */
@@ -678,11 +678,41 @@ tailwind.config = { theme: { extend: {
   .panel:hover::after { opacity: 1; }
   .ripple { position: absolute; border-radius: 50%; pointer-events: none; background: currentColor; opacity: .25; transform: scale(0); animation: ripple .6s var(--ease) forwards; }
   @keyframes ripple { to { transform: scale(1); opacity: 0; } }
-  #main > * { animation: riseIn .5s var(--ease) both; }
-  #main > *:nth-child(2) { animation-delay: .06s; } #main > *:nth-child(3) { animation-delay: .12s; } #main > *:nth-child(4) { animation-delay: .18s; }
-  @keyframes riseIn { from { opacity: 0; transform: translateY(10px); } }
-  html.settled #main > *, html.settled .ring-arc { animation: none; }
-  @media (prefers-reduced-motion: reduce) { #main > *, .ring-arc, .ripple { animation: none !important; } .btn-gold::before, .btn-night::before { display: none; } }
+  .rv { opacity: 0; transform: translateY(24px); transition: opacity .6s var(--ease), transform .6s var(--ease); }
+  .rv.in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { .rv { opacity: 1; transform: none; transition: none; } .dring-arc, .ripple { animation: none !important; } .btn-gold::before, .btn-night::before { display: none; } }
+
+  /* Volunteers tab */
+  .vstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .vstat { display: flex; align-items: center; gap: 14px; padding: 20px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
+  .vstat-ico { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 14px; background: var(--gold-soft); color: var(--gold-deep); }
+  .vstat-ico svg { width: 22px; height: 22px; }
+  .vstat b { display: block; font-size: 28px; line-height: 32px; } .vstat span { font-size: 14px; color: var(--mute); }
+  .vgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; padding: 8px 24px 24px; }
+  .vgrid > .empty { grid-column: 1 / -1; }
+  .vcard { display: flex; flex-direction: column; gap: 14px; padding: 20px; border-radius: 18px; background: var(--surface-2); border: 1px solid var(--line); transition: transform .3s var(--ease), box-shadow .3s, opacity .6s var(--ease); }
+  .vcard.in:hover, .vcard:not(.rv):hover { transform: translateY(-3px); box-shadow: 0 16px 32px -20px rgba(60,77,62,.55); }
+  .vcard-top { display: flex; align-items: center; gap: 12px; }
+  .vchip { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; padding: 4px 12px; border-radius: 999px; background: var(--rule); color: var(--mute); }
+  .vchip-on { background: var(--gold-soft); color: var(--gold-deep); }
+  .vchip-on i { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 5px rgba(82,117,83,.18); } }
+  .vnums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .vnums dt { font-size: 12px; font-weight: 600; color: var(--mute); } .vnums dd { font-size: 22px; font-weight: 600; font-stretch: 116%; }
+  .vlast { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--mute); } .vlast svg { width: 14px; height: 14px; }
+  @media (max-width: 640px) { .vstats { grid-template-columns: 1fr; gap: 10px; } .vstat { padding: 14px 16px; } .vgrid { padding: 8px 16px 16px; grid-template-columns: 1fr; } }
+
+  /* More room to breathe */
+  #main { padding-top: 40px; }
+  #main .panel + .panel, #main section + section { margin-top: 28px; }
+  .band-in { padding-top: 22px; padding-bottom: 22px; }
+  @media (max-width: 640px) {
+    #main { padding-top: 24px; }
+    .appbar-right { width: 100%; justify-content: space-between; }
+    #roles { flex: 1; } .role { padding: 6px 8px; }
+    .dash-actions { width: 100%; } .dash-actions .btn { flex: 1 1 45%; }
+    .flow2 .fkeys { gap: 8px; }
+  }
 
   /* Need bar */
   .m-covered { background: var(--moss); }
@@ -823,8 +853,9 @@ tailwind.config = { theme: { extend: {
     <div class="appbar-right">
       <nav id="roles" class="seg" role="tablist" aria-label="Choose a view">
         <span class="seg-thumb" aria-hidden="true"></span>
-        <button role="tab" data-role="volunteer" class="role">Volunteer</button>
-        <button role="tab" data-role="coordinator" class="role">Coordinator</button>
+        <button role="tab" data-role="volunteer" class="role role-vol">Volunteer</button>
+        <button role="tab" data-role="coordinator" class="role">Dashboard</button>
+        <button role="tab" data-role="volunteers" class="role">Volunteers</button>
         <button role="tab" data-role="admin" class="role role-admin" hidden>Admin</button>
       </nav>
       <label id="nameBox" class="namechip" title="Change your name">
@@ -1042,6 +1073,8 @@ const fmtC = c => c == null ? '–' : `${Math.round(c)}°C`;
 
 let S = null;                                  // latest server snapshot
 let role = store.get('br-role', 'volunteer');
+// Who you signed in as. A volunteer sees only the volunteer screens; a coordinator sees only the coordinator ones.
+let signedAs = store.get('br-as', role === 'volunteer' ? 'volunteer' : 'coordinator');
 let name = store.get('br-name', '');
 let pendingRender = false, busy = false, toastTimer;
 // Remembered between renders so only real changes animate.
@@ -1209,11 +1242,11 @@ function flow() {
   const key = (cls, k, v, label) => `<div class="fkey"><span class="key ${cls}" aria-hidden="true"></span><span class="fnum wide">${count(k, v)}</span><span class="flabel2">${label}</span></div>`;
   return `<section class="band band-flow" aria-label="Tonight's drive progress"><div class="band-in">
     <div class="flow2">
-    <div class="ring" role="img" aria-label="Drive progress: ${del} delivered, ${road} on the road, ${wait} waiting for pickup out of ${total} total">
-      <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-track" cx="60" cy="60" r="50" pathLength="100"></circle>
-        <circle class="ring-arc ring-road" cx="60" cy="60" r="50" pathLength="100" style="stroke-dasharray:${pct(del) + pct(road)} 100"></circle>
-        <circle class="ring-arc ring-del" cx="60" cy="60" r="50" pathLength="100" style="stroke-dasharray:${pct(del)} 100"></circle></svg>
-      <div class="ring-mid"><b class="wide num">${Math.round(pct(del))}%</b><span>delivered</span></div>
+    <div class="dring" role="img" aria-label="Drive progress: ${del} delivered, ${road} on the road, ${wait} waiting for pickup out of ${total} total">
+      <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="dring-track" cx="60" cy="60" r="50" pathLength="100"></circle>
+        <circle class="ddring-arc dring-road" cx="60" cy="60" r="50" pathLength="100" style="stroke-dasharray:${pct(del) + pct(road)} 100"></circle>
+        <circle class="ddring-arc dring-del" cx="60" cy="60" r="50" pathLength="100" style="stroke-dasharray:${pct(del)} 100"></circle></svg>
+      <div class="dring-mid"><b class="wide num">${Math.round(pct(del))}%</b><span>delivered</span></div>
     </div>
     <div class="fkeys">
       ${key('seg-del', 'del', del, 'delivered')}${key('seg-road', 'road', road, 'on the road')}${key('seg-wait', 'wait', wait, 'waiting for pickup')}
@@ -1472,6 +1505,49 @@ function volunteerView() {
 }
 
 // ---------- coordinator ----------
+// ---------- coordinator: the volunteers ----------
+let vols = null, volsAt = 0, volsLoading = false;
+async function loadVols() {
+  if (volsLoading) return;
+  volsLoading = true;
+  const r = await api('GET', '/volunteers', undefined, true);
+  volsLoading = false; volsAt = Date.now();
+  vols = r ? r.volunteers : [];
+  render();
+}
+const ago = ts => {
+  if (!ts) return 'Not yet';
+  const m = Math.round((Date.now() - new Date(String(ts).replace(' ', 'T') + (/Z|[+-]\d\d:?\d\d$/.test(ts) ? '' : 'Z'))) / 60000);
+  return m < 1 ? 'Just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
+};
+function volunteersView() {
+  if (!vols || Date.now() - volsAt > 20000) loadVols();
+  const list = vols || [];
+  const runOf = v => S.runs.find(r => (v.id && r.volunteerId === v.id) || (!v.id && r.volunteer === v.name));
+  const out = S.runs.length, delivered = list.reduce((n, v) => n + v.deliveries, 0);
+  const stat = (ico, v, label) => `<div class="vstat"><span class="vstat-ico"><i data-lucide="${ico}"></i></span><div><b class="wide num">${v}</b><span>${label}</span></div></div>`;
+  const cards = list.map(v => {
+    const r = runOf(v);
+    const status = r ? `<span class="vchip vchip-on"><i></i>On a run: ${r.qty} ${LABEL[r.type]} to ${r.shelterName ? esc(r.shelterName) : 'a shelter'}</span>`
+      : '<span class="vchip">Not on a run</span>';
+    return `<li class="vcard" data-q="${esc((v.name + ' ' + (v.email || '')).toLowerCase())}">
+      <div class="vcard-top"><span class="ravatar">${esc(initial(v.name || v.email || '?'))}</span>
+        <div class="min-w-0 flex-1"><p class="pname">${esc(v.name || '(no name)')}${v.role && v.role !== 'volunteer' ? ` <span class="act-tag t-grey">${v.role === 'admin' ? 'Admin' : 'Coordinator'}</span>` : ''}</p>
+          <p class="pmail">${v.email ? esc(v.email) : 'No account email'}</p></div></div>
+      ${status}
+      <dl class="vnums"><div><dt>Claims</dt><dd class="num">${v.claims}</dd></div><div><dt>Delivered</dt><dd class="num">${v.deliveries}</dd></div>
+        <div><dt>Returned</dt><dd class="num">${v.returns + v.expired}</dd></div></dl>
+      <p class="vlast"><i data-lucide="clock"></i>Last active: ${esc(ago(v.lastActive))}</p></li>`;
+  }).join('');
+  return `<div class="dash-top"><div class="flex-1 min-w-0"><h1 class="dash-h1">Volunteers</h1>
+      <p class="text-mute max-w-2xl mt-1">Everyone helping with the drive: who is out right now, and what each person has claimed and delivered.</p></div></div>
+    <div class="vstats mt-6">${stat('users', list.length, 'volunteers')}${stat('truck', out, 'on the road now')}${stat('package-check', delivered, 'deliveries made')}</div>
+    <section class="panel mt-6"><div class="panel-head"><div class="ph-row"><h2><i data-lucide="hand-heart" class="ph-ico"></i>People helping</h2>
+      <button type="button" data-act="vols-reload" class="locbtn"><i data-lucide="refresh-cw"></i>Refresh</button></div>
+      <div class="psearch"><div class="ifield"><i data-lucide="search"></i><input id="volQ" data-rows=".vcard" class="field" type="search" placeholder="Search by name or email" autocomplete="off" aria-label="Search volunteers"></div></div></div>
+      <ul class="vgrid">${vols ? cards || '<li class="empty">No volunteers yet. They show up here once they sign up or claim a pickup.</li>' : '<li class="empty">Loading…</li>'}</ul></section>`;
+}
+
 // ---------- admin: who is a coordinator ----------
 let people = null, peopleLoading = false;     // null until loaded; [] once loaded
 async function loadPeople() {
@@ -1492,7 +1568,7 @@ async function setCoordinator(username, on, btn) {
 function adminView() {
   if (!people) { loadPeople(); }
   const ROLE = { admin: ['Admin', 't-navy'], coordinator: ['Coordinator', 't-gold'], volunteer: ['Volunteer', 't-grey'] };
-  const rows = (people || []).map(p => `<li class="prow" data-q="${esc((p.name + ' ' + p.email).toLowerCase())}">
+  const rows = (people || []).map(p => `<li class="urow" data-q="${esc((p.name + ' ' + p.email).toLowerCase())}">
       <span class="ravatar">${esc(initial(p.name || p.email))}</span>
       <div class="min-w-0 flex-1"><p class="pname">${esc(p.name || '(no name)')}${me() && p.email === me().email ? ' <span class="text-mute font-normal">(you)</span>' : ''}</p><p class="pmail">${esc(p.email)}</p></div>
       <span class="act-tag ${ROLE[p.role][1]}">${ROLE[p.role][0]}</span>
@@ -1901,20 +1977,27 @@ function growBar(el) {
 }
 
 function chrome() {                      // header bits that live outside #main
-  if (!isCoordinator()) role = 'volunteer';            // only coordinators get the coordinator view
-  if (role === 'admin' && !isAdmin()) role = isCoordinator() ? 'coordinator' : 'volunteer';
-  $('#roles').style.display = isCoordinator() ? '' : 'none';
-  $('#roles').classList.toggle('seg3', isAdmin());
+  const coord = isCoordinator() && (!AUTH || (me() && signedAs === 'coordinator'));
+  if (!coord) role = 'volunteer';                       // volunteers only get the volunteer screens
+  else if (role === 'volunteer' && AUTH) role = 'coordinator';
+  if (role === 'admin' && !isAdmin()) role = 'coordinator';
+  $('#roles').style.display = coord ? '' : 'none';
+  $('#roles .role-vol').hidden = !!AUTH;                // without sign-in (local runs) anyone can switch
   $('#roles .role-admin').hidden = !isAdmin();
+  const tabs = [...document.querySelectorAll('#roles .role')].filter(b => !b.hidden);
+  $('#roles').style.gridTemplateColumns = `repeat(${tabs.length}, 1fr)`;
+  const thumb = $('#roles .seg-thumb');
+  thumb.style.width = `calc(${100 / tabs.length}% - 3px)`;
+  thumb.style.transform = `translateX(${Math.max(0, tabs.findIndex(b => b.dataset.role === role)) * 100}%)`;
   $('#roles').dataset.on = role;
   document.querySelectorAll('.role').forEach(b => b.setAttribute('aria-selected', b.dataset.role === role));
   if (AUTH) {
     const u = me();
     $('#nameBox').style.display = 'none';
     $('#acctBox').style.display = u ? '' : 'none';
-    if (u && $('#acctBox').dataset.who !== u.id + u.coordinator + u.admin) {
-      $('#acctBox').dataset.who = u.id + u.coordinator + u.admin;
-      const chip = u.admin ? '<span class="rolechip">Admin</span>' : u.coordinator ? '<span class="rolechip">Coordinator</span>' : '';
+    if (u && $('#acctBox').dataset.who !== u.id + u.coordinator + u.admin + signedAs) {
+      $('#acctBox').dataset.who = u.id + u.coordinator + u.admin + signedAs;
+      const chip = signedAs !== 'coordinator' ? '<span class="rolechip">Volunteer</span>' : u.admin ? '<span class="rolechip">Admin</span>' : '<span class="rolechip">Coordinator</span>';
       // Wide screens: avatar, name, role and Sign out in a row. Phones: the avatar opens a small menu.
       $('#acctBox').innerHTML = `
         <div class="acct-wide"><span class="avatar" aria-hidden="true">${esc(initial(u.name))}</span><span class="acct-name">${esc(u.name)}</span>${chip}
@@ -1943,7 +2026,8 @@ function render() {
   pendingRender = false;
   chrome();
   $('#bands').innerHTML = coldBanner() + flow();
-  $('#main').innerHTML = role === 'volunteer' ? volunteerView() : role === 'admin' ? adminView() : coordinatorView();
+  $('#main').innerHTML = role === 'volunteer' ? volunteerView() : role === 'admin' ? adminView() : role === 'volunteers' ? volunteersView() : coordinatorView();
+  reveal();
   syncSheets();
   syncRace();
   syncDemo();
@@ -2067,6 +2151,7 @@ document.addEventListener('click', async e => {
   else if (act === 'signinas') { signInAs = el.dataset.v; document.querySelectorAll('[data-act=signinas]').forEach(b => b.setAttribute('aria-checked', b === el)); }
   else if (act === 'coord') setCoordinator(el.dataset.u, el.dataset.on === '1', el);
   else if (act === 'people-reload') { people = null; render(); }
+  else if (act === 'vols-reload') { volsAt = 0; render(); }
   else if (act === 'authmode') { authMode = el.dataset.v; pendingRender = false; $('#main').innerHTML = volunteerView(); lucide.createIcons(); syncMap(); }
   else if (act === 'locate') locate(el);
   else if (act === 'pin') { pinning = pinning && pinning.key === el.dataset.key ? null : { key: el.dataset.key, kind: el.dataset.kind, id: el.dataset.id, name: el.dataset.name }; syncMap(); }
@@ -2108,7 +2193,8 @@ document.addEventListener('submit', async e => {
           : 'This account is not a coordinator yet. Ask an admin to make you one, or sign in as a volunteer.');
         btn.disabled = false; return;
       }
-      role = want === 'coordinator' && u.admin ? 'admin' : want; store.set('br-role', role);
+      signedAs = want; store.set('br-as', want);
+      role = want === 'coordinator' ? 'coordinator' : 'volunteer'; store.set('br-role', role);
       pendingRender = false; document.activeElement && document.activeElement.blur();
       say(`Signed in as ${u.name}${want === 'volunteer' ? '' : ` (${AS[want].toLowerCase()})`}.`); return render();
     } catch (x) { bad(x.message); btn.disabled = false; return; }
@@ -2174,8 +2260,26 @@ document.addEventListener('pointerdown', e => {
   if (getComputedStyle(b).position === 'static') b.style.position = 'relative';
   b.style.overflow = 'hidden'; b.appendChild(s); setTimeout(() => s.remove(), 650);
 });
-// The page rises in once; later re-renders (live updates) stay still.
-setTimeout(() => document.documentElement.classList.add('settled'), 1500);
+// Scroll animations: cards and panels fade up as they come into view. Live updates re-draw the page every
+// few seconds, so a piece that has already been shown is marked by its place on the page and stays put.
+const seenReveal = new Set();
+const revealIO = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return;
+  e.target.classList.add('in'); seenReveal.add(e.target.dataset.rv); revealIO.unobserve(e.target);
+}), { rootMargin: '0px 0px -40px 0px', threshold: 0.08 }) : null;
+function reveal() {
+  if (!revealIO || reduce) return;
+  const count = {};
+  document.querySelectorAll('#main .panel, #main .ticket, #main .welcome, #main .grp, #main .scard, #main .vcard, #main .vstat, #main .dash-top, #main .idle').forEach(el => {
+    const base = role + ':' + el.className.split(' ')[0];
+    const key = base + ':' + (count[base] = (count[base] || 0) + 1);
+    el.dataset.rv = key;
+    if (seenReveal.has(key)) return;
+    el.classList.add('rv');
+    el.style.transitionDelay = Math.min(240, (count[base] - 1) * 60) + 'ms';
+    revealIO.observe(el);
+  });
+}
 // The header's soft spotlight follows the pointer.
 $('.appbar').addEventListener('pointermove', e => {
   const r = e.currentTarget.getBoundingClientRect();
@@ -2183,9 +2287,9 @@ $('.appbar').addEventListener('pointermove', e => {
   e.currentTarget.style.setProperty('--my', (e.clientY - r.top) + 'px');
 });
 document.addEventListener('input', e => {
-  if (e.target.id !== 'peopleQ') return;
+  if (e.target.id !== 'peopleQ' && e.target.id !== 'volQ') return;
   const q = e.target.value.trim().toLowerCase();
-  document.querySelectorAll('.prow').forEach(r => { r.hidden = !!q && !r.dataset.q.includes(q); });
+  document.querySelectorAll(e.target.dataset.rows || '.urow').forEach(r => { r.hidden = !!q && !r.dataset.q.includes(q); });
 });
 $('#name').value = name;
 $('#name').addEventListener('input', e => { name = e.target.value; store.set('br-name', name); $('#avatar').textContent = initial(name); });
