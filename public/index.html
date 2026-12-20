@@ -459,6 +459,72 @@ tailwind.config = { theme: { extend: {
   .ocard p svg { width: 18px; height: 18px; color: var(--night); }
   .ocard b { color: var(--night); font-variant-numeric: tabular-nums; }
 
+  /* ---- Coordinator dashboard and map panel (Stitch design, 2026-12) ---- */
+  .dash-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+  .dash-h1 { font-stretch: 116%; font-weight: 600; font-size: 24px; line-height: 30px; letter-spacing: -0.15px; }
+  .dash-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .dash-actions .btn { min-height: 44px; font-size: 16px; }
+  .ph-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .ph-row h2 { display: inline-flex; align-items: center; gap: 8px; }
+  .ph-ico { width: 18px; height: 18px; }
+  .ph-count { font-size: 14px; font-weight: 600; color: var(--mute); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .road-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--moss); }
+  .scards { display: flex; flex-direction: column; gap: 16px; padding: 4px 24px 24px; }
+  .scard { padding: 16px; border: 1px solid var(--line); border-radius: 16px; }
+  .scard-h { font-stretch: 116%; font-weight: 600; font-size: 16px; line-height: 22px; margin-right: 4px; }
+  .tag { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; }
+  .tag svg { width: 14px; height: 14px; }
+  .ntile { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 12px; background: rgba(236,239,244,.6); border: 1px solid var(--line); }
+  .ntype-h { color: var(--night); font-weight: 600; font-stretch: 116%; font-size: 16px; }
+  .ntype-h svg { width: 16px; height: 16px; }
+  .ntile .meter { margin-top: 0; background: var(--line); }
+  .ntile-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .ntile .nstatus { margin: 0; min-height: 0; font-variant-numeric: tabular-nums; }
+  .stepper-split { gap: 4px; background: none; border: 0; overflow: visible; }
+  .stepper-split button { width: 44px; height: 44px; border-radius: 12px; background: #fff; border: 1px solid var(--line); color: var(--night); }
+  .stepper-split button:disabled { opacity: .4; cursor: not-allowed; }
+  .stepper-split input { width: 56px; height: 44px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font-size: 16px; }
+  .stepper-split input:focus { outline: 2px solid var(--night); outline-offset: 0; }
+  .stepper-split input::-webkit-inner-spin-button, .stepper-split input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .stepper-split input { -moz-appearance: textfield; }
+  .rlist { margin: 0 24px 8px; }
+  .rrow { padding: 16px 0; gap: 16px; border-top: 1px solid var(--line); align-items: flex-start; }
+  .ravatar { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--fog); border: 1px solid var(--line); font-weight: 600; font-size: 14px; }
+  .rname { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 600; font-stretch: 116%; font-size: 16px; }
+  .rline { font-size: 14px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .rends { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 12px; font-weight: 600; color: var(--mute); font-variant-numeric: tabular-nums; }
+  .rends svg { width: 14px; height: 14px; }
+  .rlist > .empty { margin: 0; padding: 20px 0; text-align: center; }
+  .feed { margin: 0 24px 12px; max-height: 440px; }
+  .act { padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .adot { width: 10px; height: 10px; margin-top: 6px; }
+  .feed > .empty { margin: 0; }
+  @media (max-width: 640px) { .scards { padding: 4px 16px 16px; } .rlist, .feed { margin-left: 16px; margin-right: 16px; } .dash-actions .btn { flex: 1 1 auto; } }
+  /* Map panel */
+  .mappanel { overflow: hidden; }
+  .maplegend { gap: 6px 16px; padding: 0 24px 12px; font-size: 12px; font-weight: 600; color: var(--night); border-bottom: 1px solid var(--line); }
+  .maplegend i { width: 10px; height: 10px; margin-right: 6px; }
+  .lg-pick { background: var(--gold); box-shadow: inset 0 0 0 1px #8F5300; }
+  .lg-shel { background: #22304F; } .lg-urg { background: var(--brick); } .lg-road { background: var(--moss); }
+  .lg-mine { width: 18px !important; height: 4px !important; border-radius: 2px !important; vertical-align: 2px !important; background: var(--gold); }
+  .mapbox { border-top: 0; border-radius: 0 0 16px 16px; }
+  .mapbox .leaflet-tile-pane { filter: grayscale(.85) brightness(1.07) contrast(.92); }
+  .leaflet-container { background: var(--fog); font-family: inherit; }
+  .leaflet-bar a { width: 44px !important; height: 44px !important; line-height: 44px !important; color: var(--night); }
+  .leaflet-bar { border: 1px solid var(--line) !important; border-radius: 12px !important; overflow: hidden; box-shadow: 0 2px 6px rgba(23,33,58,.12) !important; }
+  .leaflet-popup-content-wrapper { border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 18px rgba(23,33,58,.14); }
+  .br-route-label { background: #fff; color: var(--night); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; font-size: 12px; font-weight: 600; box-shadow: 0 2px 6px rgba(23,33,58,.12); }
+  .br-route-label::before { border-top-color: var(--line); }
+  #mapSlot.is-pinning .leaflet-container { cursor: crosshair !important; }
+  .mappanel > .placeless:not(.pinbar) { margin: 12px 24px 0; padding: 10px 12px; border-radius: 12px; background: var(--gold-soft); color: var(--gold-deep); font-size: 14px; }
+  .pinbar { padding: 12px 24px; background: rgba(253,241,218,.6); border-bottom: 1px solid var(--line); color: var(--night); font-size: 14px; }
+  .pinbar p { display: flex; align-items: center; gap: 6px; }
+  .pinbar p svg { width: 16px; height: 16px; color: var(--gold-deep); flex: none; }
+  .pinlist { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .pinbar .pinlist button { margin: 0; min-height: 32px; padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; color: var(--mute); background: #fff; border: 1px solid var(--line); text-decoration: none; }
+  .pinbar .pinlist button:hover { color: var(--night); border-color: var(--night); }
+  .pinbar .pinlist button[aria-pressed="true"] { color: var(--gold-deep); background: var(--gold-soft); border-color: rgba(244,165,28,.6); }
+
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -839,6 +905,19 @@ function need(s, t, editable) {
     ? (n.original ? '<span class="text-moss font-medium inline-flex items-center gap-1"><i data-lucide="check" class="w-3.5 h-3.5"></i>Covered</span>' : 'None needed')
     : editable ? (n.onTheWay ? `${n.onTheWay} on the way` : '')
     : `${n.qty} of ${orig} still needed${n.onTheWay ? ` · ${n.onTheWay} on the way` : ''}`;
+  if (editable) {
+    const meterE = `<div class="meter">${bar(k + 'd', done, 'm-done')}${bar(k + 'w', way, 'm-way')}</div>`;
+    const txt = n.qty === 0 ? status : `${n.qty} still needed${n.onTheWay ? `, ${n.onTheWay} on the way` : ''}`;
+    return `<div class="ntile">
+      <span class="ntype ntype-h"><i data-lucide="${ICON[t]}"></i>${CAP[t]}</span>
+      ${meterE}
+      <div class="ntile-foot"><span class="nstatus">${txt}</span>
+      <div class="stepper stepper-split" role="group" aria-label="${esc(s.name)} ${t} needed">
+        <button data-act="need" data-id="${s.id}" data-type="${t}" data-to="${Math.max(0, n.qty - 5)}" aria-label="5 fewer ${t} for ${esc(s.name)}" ${n.qty <= 0 ? 'disabled' : ''}><i data-lucide="minus"></i></button>
+        <input data-act="needset" data-id="${s.id}" data-type="${t}" type="number" min="0" max="1000" inputmode="numeric" value="${n.qty}" aria-label="${esc(s.name)}: ${t} needed">
+        <button data-act="need" data-id="${s.id}" data-type="${t}" data-to="${n.qty + 5}" aria-label="5 more ${t} for ${esc(s.name)}"><i data-lucide="plus"></i></button>
+      </div></div></div>`;
+  }
   const head = editable ? `
     <div class="flex items-center justify-between gap-3">
       <span class="ntype"><i data-lucide="${ICON[t]}"></i>${CAP[t]}</span>
@@ -855,6 +934,15 @@ function need(s, t, editable) {
 }
 
 function shelters(editable) {
+  if (editable) {
+    const cards = S.shelters.map(s => `
+    <li class="scard">
+      <div class="flex flex-wrap items-center gap-2"><h3 class="scard-h">${esc(s.name)}</h3>${s.urgent ? '<span class="tag tag-urgent"><i data-lucide="circle-alert"></i>Urgent</span>' : ''}${s.coldUrgent ? '<span class="tag tag-cold"><i data-lucide="snowflake"></i>Cold night</span>' : ''}</div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">${need(s, 'blankets', true)}${need(s, 'jackets', true)}</div>
+    </li>`).join('');
+    return `<section class="panel"><div class="panel-head"><div class="ph-row"><h2><i data-lucide="house" class="ph-ico"></i>Shelters</h2><span class="ph-count">${S.shelters.length} active tonight</span></div><p>Change a number and every volunteer on the road is told right away.</p></div>
+      <ul class="scards">${cards || '<li class="empty">No shelters yet.</li>'}</ul></section>`;
+  }
   const rows = S.shelters.map(s => `
     <li class="srow">
       <div class="flex items-center gap-2"><span class="font-semibold ${editable ? 'text-[1.0625rem]' : ''}">${esc(s.name)}</span>${s.urgent ? '<span class="tag tag-urgent">Urgent</span>' : ''}${s.coldUrgent ? '<span class="tag tag-cold">Cold night</span>' : ''}</div>
@@ -1056,34 +1144,34 @@ function volunteerView() {
 function coordinatorView() {
   const runs = S.runs.map(r => `
     <li class="rrow">
-      <span class="avatar avatar-soft">${esc(initial(r.volunteer))}</span>
-      <div class="flex-1 min-w-0"><div class="font-semibold">${esc(r.volunteer)}</div>
-        <div class="text-mute text-[.9375rem]">${r.qty} ${LABEL[r.type]} from ${esc(r.point)} to ${r.shelterName ? esc(r.shelterName) : 'no shelter yet'}${runKm(r) != null ? ` (${fmtKm(runKm(r))})` : ''}</div>
-        ${r.expiresAt ? `<div class="text-mute text-sm">Claim ends ${esc(new Date(r.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</div>` : ''}</div>
-      ${r.alert ? '<span class="tag tag-alert">Alerted</span>' : ''}
+      <span class="ravatar">${esc(initial(r.volunteer))}</span>
+      <div class="flex-1 min-w-0"><div class="rname">${esc(r.volunteer)}${r.alert ? '<span class="tag tag-alert"><i data-lucide="bell-ring"></i>Alerted</span>' : ''}</div>
+        <div class="rline">${r.qty} ${LABEL[r.type]} from ${esc(r.point)} to ${r.shelterName ? esc(r.shelterName) : 'no shelter yet'}${runKm(r) != null ? ` (${fmtKm(runKm(r))})` : ''}</div>
+        ${r.expiresAt ? `<div class="rends"><i data-lucide="timer"></i>Claim ends ${esc(new Date(r.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</div>` : ''}</div>
     </li>`).join('') || '<li class="empty">Nobody is out right now.</li>';
   const feed = S.activity.map(a => {
     const t = new Date(a.ts.replace(' ', 'T') + 'Z').toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     return `<li class="act ${isNew('a' + a.id) ? 'is-new' : ''}"><span class="adot adot-${esc(a.kind)}"></span><span class="flex-1">${esc(a.msg)}</span><time class="text-mute num text-sm pt-0.5">${t}</time></li>`;
   }).join('') || '<li class="empty">Nothing yet.</li>';
 
-  return `<div class="flex flex-col md:flex-row md:items-end gap-5">
-      <p class="flex-1 min-w-0 text-mute max-w-2xl">Log donations as they arrive and keep each shelter's needs up to date. Every volunteer's screen updates at once, and anyone on the road is told if their shelter no longer needs what they're carrying.</p>
-      <div class="flex flex-wrap gap-2 shrink-0">
+  return `<div class="dash-top">
+      <div class="flex-1 min-w-0"><h1 class="dash-h1">Tonight's drive</h1>
+        <p class="text-mute max-w-2xl mt-1">Log donations as they arrive and keep each shelter's needs up to date. Anyone on the road is told right away if their shelter no longer needs what they're carrying.</p></div>
+      <div class="dash-actions" role="toolbar" aria-label="Drive actions">
         <button data-act="open" data-dlg="dlgDonation" class="btn btn-gold"><i data-lucide="package-plus"></i>Log donation</button>
         <button data-act="open" data-dlg="dlgShelter" class="btn btn-line"><i data-lucide="house-plus"></i>Add shelter</button>
         <button data-act="open" data-dlg="dlgAudit" class="btn btn-line"><i data-lucide="history"></i>History</button>
         <button data-act="open" data-dlg="dlgDemo" class="btn btn-line"><i data-lucide="presentation"></i>Demo tools</button>
       </div>
     </div>
-    <div class="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] gap-6 lg:gap-8 mt-7 items-start">
+    <div class="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,376px)] gap-6 mt-6 items-start">
       <div class="space-y-6">${shelters(true)}
-        <section class="panel"><div class="panel-head"><h2>On the road</h2><p>Volunteers carrying a bundle right now. A claim not delivered within ${S.claimMinutes || 45} minutes goes back to the pool.</p></div><ul>${runs}</ul></section>
+        <section class="panel"><div class="panel-head"><div class="ph-row"><h2><span class="road-dot"></span>On the road</h2><span class="ph-count">${S.runs.length} active run${S.runs.length === 1 ? '' : 's'}</span></div><p>Volunteers carrying a bundle right now. A claim not delivered within ${S.claimMinutes || 45} minutes goes back to the pool.</p></div><ul class="rlist">${runs}</ul></section>
         ${mapPanel('Map', 'Pickups, shelters and everyone on the road.')}
       </div>
-      <div class="lg:sticky lg:top-6 space-y-6">
+      <div class="lg:sticky lg:top-[92px] space-y-6">
         ${weatherPanel()}
-        <section class="panel"><div class="panel-head"><h2>Activity</h2><p>Newest first.</p></div><ul class="feed">${feed}</ul></section>
+        <section class="panel"><div class="panel-head"><div class="ph-row"><h2>Activity</h2><span class="ph-count">Newest first</span></div></div><ul class="feed">${feed}</ul></section>
       </div>
     </div>`;
 }
@@ -1197,13 +1285,13 @@ function mapPanel(title, sub) {
     if (missing.length) extra = `<p class="placeless">Your route can't be drawn yet: ${missing.map(esc).join(' and ')} ${missing.length > 1 ? 'have' : 'has'} no spot on the map. A coordinator can place ${missing.length > 1 ? 'them' : 'it'}.</p>`;
   } else if (role === 'coordinator' && isCoordinator()) {
     const list = placeless();
-    if (list.length) extra = `<p class="placeless">${pinning ? `Tap the map where <b>${esc(list.find(x => x.key === pinning.key)?.label || '')}</b> is.` : 'Not on the map yet. Pick one, then tap the map:'}<br>
-      ${list.map(x => `<button type="button" data-act="pin" data-key="${esc(x.key)}" data-kind="${x.kind}" data-id="${x.id || ''}" data-name="${esc(x.name || '')}" aria-pressed="${pinning && pinning.key === x.key}">${esc(x.label)}</button>`).join('')}</p>`;
+    if (list.length) extra = `<div class="placeless pinbar ${pinning ? 'is-on' : ''}"><p>${pinning ? `<i data-lucide="crosshair"></i>Tap the map where <b>${esc(list.find(x => x.key === pinning.key)?.label || '')}</b> is.` : '<i data-lucide="map-pin-off"></i>Not on the map yet. Pick one, then tap the map:'}</p>
+      <div class="pinlist">${list.map(x => `<button type="button" data-act="pin" data-key="${esc(x.key)}" data-kind="${x.kind}" data-id="${x.id || ''}" data-name="${esc(x.name || '')}" aria-pressed="${pinning && pinning.key === x.key}">${esc(x.label)}</button>`).join('')}</div></div>`;
     else pinning = null;
   }
-  return `<section class="panel"><div class="panel-head"><h2>${title}</h2><p>${sub}</p></div>
-    <div class="maplegend"><span><i style="background:#F4A51C"></i>Pickups</span><span><i style="background:#17213A"></i>Shelters</span><span><i style="background:#2F7A57"></i>On the road</span></div>
-    ${extra}<div id="mapSlot"></div></section>`;
+  return `<section class="panel mappanel"><div class="panel-head"><div class="ph-row"><h2><i data-lucide="map" class="ph-ico"></i>${title}</h2></div><p>${sub}</p></div>
+    <div class="maplegend"><span><i class="lg-pick"></i>Pickups</span><span><i class="lg-shel"></i>Shelters</span><span><i class="lg-urg"></i>Urgent shelter</span><span><i class="lg-road"></i>On the road</span>${mine ? '<span><i class="lg-mine"></i>Your route</span>' : ''}</div>
+    ${extra}<div id="mapSlot" class="${pinning ? 'is-pinning' : ''}"></div></section>`;
 }
 function syncMap() {
   const slot = $('#mapSlot');
@@ -1251,8 +1339,8 @@ function syncMap() {
     L.polyline([[a.lat, a.lon], [b.lat, b.lon]], { color: isMe ? '#F4A51C' : '#2F7A57', weight: isMe ? 6 : 3, dashArray: isMe ? null : '6 6' })
       .bindPopup(`${esc(r.volunteer)}: ${r.qty} ${LABEL[r.type]}<br>${esc(r.point)} → ${esc(r.shelterName)} (${fmtKm(runKm(r))})`).addTo(mapLayer);
     if (isMe) {
-      L.marker([a.lat, a.lon], { title: 'Pick up here' }).bindTooltip('Pick up: ' + esc(r.point), { permanent: true, direction: 'top' }).addTo(mapLayer);
-      L.marker([b.lat, b.lon], { title: 'Drop off here' }).bindTooltip('Drop off: ' + esc(r.shelterName), { permanent: true, direction: 'top' }).addTo(mapLayer);
+      L.marker([a.lat, a.lon], { title: 'Pick up here' }).bindTooltip('Pick up: ' + esc(r.point), { permanent: true, direction: 'top', className: 'br-route-label' }).addTo(mapLayer);
+      L.marker([b.lat, b.lon], { title: 'Drop off here' }).bindTooltip('Drop off: ' + esc(r.shelterName), { permanent: true, direction: 'top', className: 'br-route-label' }).addTo(mapLayer);
     }
   }
   // Fit to everything once, then to my route when I get one; after that leave the view to the person.
