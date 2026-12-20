@@ -571,6 +571,82 @@ tailwind.config = { theme: { extend: {
   .pickmap .leaflet-tile-pane { filter: grayscale(.85) brightness(1.07) contrast(.92); }
   .sform .btn, .sheet-foot .btn { min-height: 44px; font-size: 16px; }
   .sheet-foot { padding: 16px 24px calc(16px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: #fff; }
+  /* ---- History dialog and Demo tools sheet (Stitch design, 2026-12) ---- */
+  [hidden] { display: none !important; }
+  dialog.sheet-wide { width: min(720px, 100vw); }
+  .audit-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; padding: 16px 24px; border-bottom: 1px solid var(--line); }
+  .audit-show { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+  .audit-show .field { width: auto; min-height: 44px; padding: 8px 36px 8px 14px; font-size: 15px; }
+  .audit-body { padding-top: 16px; display: flex; flex-direction: column; gap: 16px; }
+  .audit-box { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--line); border-radius: 12px; }
+  .audit { font-size: 14px; }
+  .audit th { background: var(--fog); color: var(--mute); font-size: 14px; padding: 10px 16px; border-bottom: 1px solid var(--line); z-index: 1; }
+  .audit td { padding: 10px 16px; border-bottom: 1px solid var(--line); line-height: 1.45; }
+  .audit tr:last-child td { border-bottom: 0; }
+  .audit .a-when { color: var(--mute); white-space: nowrap; }
+  .audit .a-who { white-space: nowrap; }
+  .audit .a-empty td { text-align: center; color: var(--mute); padding: 28px 16px; }
+  .audit .a-err td { color: var(--brick); }
+  .act-tag, .audit .act-tag { display: inline-flex; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; white-space: nowrap; background: var(--fog); color: var(--night); }
+  .act-tag.t-navy { background: #E3E8F3; color: #22325A; }
+  .act-tag.t-moss { background: #E3F2EA; color: #1F5A3F; }
+  .act-tag.t-gold { background: var(--gold-soft); color: #7A4E00; }
+  .act-tag.t-amber { background: #FBEBD3; color: #8A4B08; }
+  .act-tag.t-brick { background: #FBE6E1; color: var(--brick); }
+  .act-tag.t-grey { background: #ECEEF2; color: #4A5468; }
+  .audit-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; min-height: 44px; }
+  .audit-foot .btn { min-height: 44px; }
+  @media (max-width: 639px) {
+    .audit-bar { padding: 12px 16px; flex-wrap: nowrap; }
+    .audit-show { flex: 1; min-width: 0; } .audit-show .field { width: 100%; font-size: 14px; }
+    .audit-body { background: var(--fog); padding-top: 12px; }
+    .audit-box { border: 0; border-radius: 0; overflow: visible; }
+    .audit thead { display: none; }
+    .audit, .audit tbody { display: block; }
+    .audit tr { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "what when" "msg msg" "who who"; gap: 8px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; }
+    .audit td { padding: 0; border: 0; }
+    .audit .a-when { grid-area: when; align-self: center; } .audit .a-what { grid-area: what; }
+    .audit .a-msg { grid-area: msg; font-size: 15px; } .audit .a-who { grid-area: who; color: var(--mute); }
+    .audit .a-empty { display: block; } .audit .a-empty td { display: block; }
+  }
+  .sheet-demo .sheet-body { padding-top: 0; }
+  .demo-sec { display: flex; flex-direction: column; gap: 14px; padding: 24px 0; }
+  .demo-sec + .demo-sec { margin-top: 0; padding-top: 24px; border-top: 1px solid var(--line); }
+  .demo-sec h3 { font-stretch: 116%; font-weight: 600; font-size: 19px; line-height: 24px; }
+  .demo-sec > .shint { margin-top: -8px; font-size: 15px; }
+  .demo-sec .btn { min-height: 44px; font-size: 16px; }
+  .duel { gap: 8px; }
+  .duel-card { display: flex; flex-direction: column; gap: 6px; border-radius: 12px; padding: 14px 16px; }
+  .duel-h { display: flex; align-items: center; justify-content: space-between; }
+  .duel-h b { font-size: 15px; } .duel-h svg { width: 18px; height: 18px; color: var(--mute); }
+  .duel-card.won .duel-h svg { color: var(--moss); } .duel-card.lost .duel-h svg { color: var(--brick); }
+  .duel-card.won span { color: #1F5A3F; } .duel-card.lost span { color: var(--brick); }
+  .verdict { border: 1px solid transparent; border-radius: 12px; padding: 14px 16px; font-size: 15px; }
+  .verdict.ok { border-color: rgba(47,122,88,.45); } .verdict.bad { border-color: rgba(180,65,45,.45); }
+  .race-row { display: flex; align-items: flex-end; gap: 16px; }
+  .stepper-fit { width: auto; }
+  .stepper-fit input { flex: none; width: 64px; }
+  .race-row > .btn { min-height: 46px; }
+  .rbox { padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--fog); }
+  .rbox .rdots { gap: 8px; }
+  .rlegend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 600; }
+  .rlegend span { display: inline-flex; align-items: center; gap: 6px; } .rlegend span[aria-hidden] { color: var(--mute); }
+  .rkey { width: 10px; height: 10px; border-radius: 50%; background: #8A94A8; display: inline-block; }
+  .rkey.won { background: var(--gold); } .rkey.lost { background: var(--brick); }
+  .rdot.lost { background: #C9826F; }
+  .wxsims { display: flex; flex-wrap: wrap; gap: 8px; }
+  .wxsim { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 16px; border-radius: 999px; border: 1px solid var(--line); background: #fff; font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .wxsim:hover:not(:disabled) { border-color: var(--night); }
+  .wxsim:disabled { opacity: .5; cursor: not-allowed; }
+  .wxsim.on { background: #FBE6E1; border-color: var(--brick); color: #7A2A1C; }
+  .wxsim svg { width: 18px; height: 18px; color: var(--brick); }
+  .wxstate { font-size: 15px; margin-top: 12px; }
+  .btn-danger-line { background: #fff; color: var(--brick); border: 1px solid var(--brick); }
+  .btn-danger-line:hover { background: #FBE6E1; }
+  .btn-brick { background: var(--brick); color: #fff; } .btn-brick:hover { filter: brightness(.94); }
+  .reset-confirm { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--brick); border-radius: 12px; background: #FBE6E1; font-weight: 600; font-size: 14px; color: #7A2A1C; }
+  @media (max-width: 639px) { .race-row { flex-direction: column; align-items: stretch; } .race-row > .btn { width: 100%; } }
+
   @media (max-width: 639px) { .sheet-head { padding: 20px 16px 14px; } .sheet-body { padding-left: 16px; padding-right: 16px; } .sheet-foot { padding-left: 16px; padding-right: 16px; } .qtile { padding: 12px; } }
 
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -714,70 +790,82 @@ tailwind.config = { theme: { extend: {
   </div>
 </dialog>
 
-<dialog id="dlgDemo" class="sheet" aria-labelledby="tDemo">
+<dialog id="dlgDemo" class="sheet sheet-demo" aria-labelledby="tDemo">
   <div class="sheet-inner">
     <div class="sheet-head">
-      <div><h2 id="tDemo" class="wide text-xl font-semibold">Demo tools</h2>
-        <p class="text-mute mt-1">For showing Blanket Run to other people. Volunteers and coordinators never need these.</p></div>
-      <button type="button" data-act="close" class="iconbtn" aria-label="Close"><i data-lucide="x"></i></button>
+      <div><h2 id="tDemo" class="sheet-title">Demo tools</h2>
+        <p class="sheet-sub">Show how Blanket Run behaves when things go wrong. Volunteers and coordinators never need these.</p></div>
+      <button type="button" data-act="close" class="sheet-x" aria-label="Close Demo tools"><i data-lucide="x"></i></button>
     </div>
     <div class="sheet-body">
     <section class="demo-sec">
       <h3>Two volunteers, one bundle</h3>
-      <p class="text-mute text-[.9375rem] mt-0.5 mb-4">Asha and Ben press Claim on the same bundle at the same moment. One gets it, the other is told "Too late", and the bundle is never counted twice.</p>
-      <button type="button" data-act="duel" id="duelGo" class="btn btn-gold w-full py-3"><i data-lucide="swords"></i>Run the conflict</button>
-      <div id="duelOut" class="mt-4"></div>
+      <p class="shint">Asha and Ben press Claim on the same bundle at the same moment. One gets it, the other is told "Too late", and the bundle is never counted twice.</p>
+      <button type="button" data-act="duel" id="duelGo" class="btn btn-gold w-full"><i data-lucide="swords"></i>Run the conflict</button>
+      <div id="duelOut" aria-live="polite"></div>
     </section>
     <section class="demo-sec">
     <h3>Race test</h3>
-    <p class="text-mute text-[.9375rem] mt-0.5 mb-4">Simulated volunteers all tap Claim on the same bundle at once. Exactly one should get it.</p>
-    <form id="raceForm" class="space-y-5">
-      <div>
-        <label for="rBundle" class="flabel">Bundle</label>
-        <select id="rBundle" name="bundle" class="field" required autofocus></select>
+    <p class="shint">Simulated volunteers all tap Claim on the same bundle at once. Exactly one should get it.</p>
+    <form id="raceForm" class="flex flex-col gap-4">
+      <div class="sgroup">
+        <label for="rBundle" class="flabel">Which bundle</label>
+        <select id="rBundle" name="bundle" class="field" required></select>
       </div>
-      <div>
-        <label for="rCount" class="flabel">Volunteers</label>
-        <div class="stepper stepper-lg">
-          <button type="button" data-act="bump" data-for="rCount" data-step="-10" aria-label="Ten fewer"><i data-lucide="minus"></i></button>
-          <input id="rCount" name="count" type="number" min="2" max="200" required value="50" inputmode="numeric">
-          <button type="button" data-act="bump" data-for="rCount" data-step="10" aria-label="Ten more"><i data-lucide="plus"></i></button>
+      <div class="race-row">
+        <div class="sgroup" role="group" aria-labelledby="lrCount">
+          <span id="lrCount" class="flabel">How many volunteers</span>
+          <div class="stepper stepper-row stepper-fit">
+            <button type="button" data-act="bump" data-for="rCount" data-step="-10" aria-label="Ten fewer"><i data-lucide="minus"></i></button>
+            <input id="rCount" name="count" type="number" min="2" max="200" required value="50" inputmode="numeric" aria-label="How many volunteers">
+            <button type="button" data-act="bump" data-for="rCount" data-step="10" aria-label="Ten more"><i data-lucide="plus"></i></button>
+          </div>
         </div>
+        <button id="raceGo" class="btn btn-night flex-1"><i data-lucide="zap"></i>Start the race</button>
       </div>
-      <button id="raceGo" class="btn btn-night w-full py-3"><i data-lucide="zap"></i>Start race</button>
-      <div id="raceOut" class="space-y-4"></div>
+      <div id="raceOut" class="flex flex-col gap-3" aria-live="polite"></div>
     </form>
     </section>
     <section class="demo-sec">
       <h3>Cold night</h3>
+      <p class="shint">Pretend tonight is colder to see the cold-night tags and the volunteer banner. Both say it is simulated.</p>
       <div id="demoWeather"></div>
     </section>
     <section class="demo-sec">
       <h3>Start over</h3>
-      <p class="text-mute text-[.9375rem] mt-0.5">Empties every table and loads the demo shelters and bundles again.</p>
-      <button type="button" data-act="reset" class="btn btn-line btn-sm mt-3"><i data-lucide="rotate-ccw"></i>Reset demo data</button>
+      <p class="shint">Empties every table and loads the demo shelters and bundles again.</p>
+      <div><button type="button" data-act="reset-ask" id="resetAsk" class="btn btn-danger-line"><i data-lucide="rotate-ccw"></i>Reset demo data</button></div>
+      <div id="resetConfirm" class="reset-confirm" hidden>
+        <span>Reset all demo data? This cannot be undone.</span>
+        <div class="flex gap-2">
+          <button type="button" data-act="reset-cancel" class="btn btn-line">Cancel</button>
+          <button type="button" data-act="reset" class="btn btn-brick">Confirm reset</button>
+        </div>
+      </div>
     </section>
     </div>
   </div>
 </dialog>
 
-<dialog id="dlgAudit" class="sheet" aria-labelledby="tAudit">
+<dialog id="dlgAudit" class="sheet sheet-wide" aria-labelledby="tAudit">
   <div class="sheet-inner">
     <div class="sheet-head">
-      <div><h2 id="tAudit" class="wide text-xl font-semibold">History</h2>
-        <p class="text-mute mt-1">Every claim, delivery, return, expiry and change, with who did it. Newest first.</p></div>
-      <button type="button" data-act="close" class="iconbtn" aria-label="Close"><i data-lucide="x"></i></button>
+      <div><h2 id="tAudit" class="sheet-title">History</h2>
+        <p class="sheet-sub">Every claim, delivery, return, expiry and change, with who did it. Newest first.</p></div>
+      <button type="button" data-act="close" class="sheet-x" aria-label="Close History"><i data-lucide="x"></i></button>
     </div>
-    <div class="sheet-body">
-      <div class="flex flex-wrap gap-2 mb-3">
-        <select id="auditFilter" class="field" style="width:auto" aria-label="Show">
+    <div class="audit-bar">
+      <label class="audit-show"><span>Show</span>
+        <select id="auditFilter" class="field">
           <option value="">Everything</option><option value="claim">Claims</option><option value="deliver">Deliveries</option>
           <option value="release">Returns</option><option value="expire">Expired claims</option><option value="set-need">Need changes</option>
-        </select>
-        <button type="button" data-act="audit-csv" class="btn btn-line btn-sm"><i data-lucide="download"></i>Download CSV</button>
-      </div>
-      <div style="max-height:60vh;overflow:auto"><table class="audit"><thead><tr><th>When</th><th>Who</th><th>What</th><th>Details</th></tr></thead><tbody id="auditRows"></tbody></table></div>
-      <button type="button" data-act="audit-more" id="auditMore" class="btn btn-line btn-sm mt-3" style="display:none">Load older</button>
+        </select></label>
+      <button type="button" data-act="audit-csv" class="locbtn"><i data-lucide="download"></i>Download CSV</button>
+    </div>
+    <div class="sheet-body audit-body">
+      <div class="audit-box"><table class="audit"><thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">What</th><th scope="col">Details</th></tr></thead><tbody id="auditRows"></tbody></table></div>
+      <div class="audit-foot"><span id="auditCount" class="text-mute num"></span>
+        <button type="button" data-act="audit-more" id="auditMore" class="btn btn-line" style="display:none">Load older</button></div>
     </div>
   </div>
 </dialog>
@@ -1249,15 +1337,20 @@ function coordinatorView() {
 let lastDemoKey = null;
 function syncDemo() {
   const w = S.weather, box = $('#demoWeather');
-  const simTo = w ? w.coldC - 5 : null, key = w ? `${w.simulated}|${w.lowC}|${simTo}` : 'none';
+  // Two simulated lows under the cold threshold, taken from the server's own threshold.
+  const sims = w && w.coldC != null ? [w.coldC - 5, w.coldC - 3] : [];
+  const key = w ? `${w.simulated}|${w.lowC}|${w.forecastLowC}|${sims}` : 'none';
   if (key === lastDemoKey) return;
   lastDemoKey = key;
-  box.innerHTML = !w ? '<p class="text-mute text-[.9375rem] mt-0.5">The weather check is not running.</p>'
-    : w.simulated
-      ? `<p class="text-mute text-[.9375rem] mt-0.5">Simulating a ${fmtC(w.lowC)} night. Shelters still short are tagged "Cold night", and the volunteer banner says it is simulated.</p>
-         <button type="button" data-act="wx-sim" data-v="" class="btn btn-line btn-sm mt-3">Stop simulating</button>`
-      : `<p class="text-mute text-[.9375rem] mt-0.5">Pretend tonight drops to ${fmtC(simTo)} to show the cold-night tags and the volunteer banner. Both say it is simulated.</p>
-         <button type="button" data-act="wx-sim" data-v="${simTo}" class="btn btn-line btn-sm mt-3"><i data-lucide="snowflake"></i>Simulate a ${fmtC(simTo)} night</button>`;
+  if (!w) { box.innerHTML = '<p class="shint">The weather check is not running.</p>'; return; }
+  const real = w.forecastLowC == null ? 'The real forecast is not in yet.' : `The real forecast is ${fmtC(w.forecastLowC)}.`;
+  box.innerHTML = `<div class="wxsims">${sims.map(t => {
+      const on = w.simulated && w.lowC === t;
+      return `<button type="button" data-act="wx-sim" data-v="${t}" class="wxsim${on ? ' on' : ''}" aria-pressed="${on}">${on ? '<i data-lucide="snowflake"></i>' : ''}Simulate ${fmtC(t)}</button>`;
+    }).join('')}
+      <button type="button" data-act="wx-sim" data-v="" class="wxsim"${w.simulated ? '' : ' disabled'}>Stop simulating</button></div>
+    <p class="wxstate num">${w.simulated ? `Simulating ${fmtC(w.lowC)}. ${real}` : `Not simulating. ${real}`}</p>`;
+  lucide.createIcons();
 }
 
 // ---------- race test ----------
@@ -1280,13 +1373,15 @@ async function race(bundleId, n) {
   $('#raceGo').disabled = true;
   const out = $('#raceOut');
   out.innerHTML = `
-    <div class="rdots" style="grid-template-columns:repeat(${n > 50 ? 20 : 10},minmax(0,1fr))" aria-hidden="true">${'<span class="rdot"></span>'.repeat(n)}</div>
-    <dl class="grid grid-cols-3 gap-2">
-      <div class="rstat"><dt>Got it</dt><dd id="rWon">0</dd></div>
-      <div class="rstat"><dt>Too late</dt><dd id="rLost">0</dd></div>
-      <div class="rstat"><dt>Waiting</dt><dd id="rWait">${n}</dd></div>
-    </dl>
-    <div id="rVerdict" aria-live="polite"></div>`;
+    <div class="rbox">
+      <div class="rdots" style="grid-template-columns:repeat(${n > 50 ? 20 : 10},minmax(0,1fr))" aria-hidden="true">${'<span class="rdot"></span>'.repeat(n)}</div>
+      <div class="rlegend num">
+        <span><i class="rkey won"></i>Won <b id="rWon">0</b></span><span aria-hidden="true">·</span>
+        <span><i class="rkey lost"></i>Too late <b id="rLost">0</b></span><span aria-hidden="true">·</span>
+        <span><i class="rkey"></i>Waiting <b id="rWait">${n}</b></span>
+      </div>
+    </div>
+    <div id="rVerdict"></div>`;
   const dots = out.querySelectorAll('.rdot');
   let won = 0, lost = 0, other = 0, winner = null;
   // All claims run inside one request on the server, at the same moment; the conditional write decides.
@@ -1306,8 +1401,7 @@ async function race(bundleId, n) {
   const box = (ok, icon, text) => `<div class="verdict ${ok ? 'ok' : 'bad'}"><i data-lucide="${icon}"></i><p>${text}</p></div>`;
   const v = $('#rVerdict');
   if (won === 1 && holders === 1) {
-    v.innerHTML = box(true, 'circle-check', `<b>No double claims.</b> ${esc(winner.volunteer)} got bundle #${bundleId}. ${lost} others were told "Too late". ${n} claims settled in ${ms} ms.${failed}`);
-    v.insertAdjacentHTML('beforeend', `<p class="text-sm text-mute mt-2">The test claim was returned, so bundle #${bundleId} is waiting for pickup again.</p>`);
+    v.innerHTML = box(true, 'circle-check', `<b>No double claims.</b> ${esc(winner.volunteer)} got bundle #${bundleId}. ${lost} others were told "Too late". ${n} claims settled in ${ms} ms.${failed}<span class="block mt-1">The test claim was returned, so bundle #${bundleId} is waiting for pickup again.</span>`);
   } else if (won === 0) {
 
     v.innerHTML = box(false, 'circle-alert', `Nobody got bundle #${bundleId}: it was already taken before the race started.${failed}`);
@@ -1477,25 +1571,29 @@ let auditItems = [], auditMore = false;
 const ACTION = { claim: 'Claimed', 'claim-rejected': 'Too late', deliver: 'Delivered', 'deliver-confirmed': 'Delivered anyway', release: 'Returned',
   expire: 'Expired', reroute: 'Re-routed', alert: 'Alerted', 'set-need': 'Need changed', 'add-bundle': 'Donation logged', 'add-shelter': 'Shelter added',
   reset: 'Reset', seed: 'Demo data' };
+// Tag colour for each kind of event in the history.
+const TONE = { claim: 'navy', reroute: 'navy', 'claim-rejected': 'brick', alert: 'brick', deliver: 'moss', 'deliver-confirmed': 'moss',
+  'add-bundle': 'moss', 'add-shelter': 'moss', 'set-need': 'gold', expire: 'amber', release: 'grey', reset: 'grey', seed: 'grey' };
 async function loadAudit(older) {
   const before = older && auditItems.length ? `&before=${auditItems[auditItems.length - 1].id}` : '';
-  if (!older) { auditItems = []; $('#auditRows').innerHTML = '<tr><td colspan="4" class="text-mute">Loading…</td></tr>'; }
+  if (!older) { auditItems = []; $('#auditCount').textContent = ''; $('#auditRows').innerHTML = '<tr class="a-empty"><td colspan="4">Loading…</td></tr>'; }
   try {
     const r = await post(`/audit?limit=100${before}`, null, 'GET');
     const d = await r.json();
     if (!r.ok) throw new Error(d.error);
     auditItems = auditItems.concat(d.items); auditMore = d.more;
-  } catch (x) { $('#auditRows').innerHTML = `<tr><td colspan="4">${esc(x.message || 'Could not load the history.')}</td></tr>`; return; }
+  } catch (x) { $('#auditRows').innerHTML = `<tr class="a-empty a-err"><td colspan="4">${esc(x.message || 'Could not load the history.')} Please try again.</td></tr>`; return; }
   renderAudit();
 }
 function renderAudit() {
   const f = $('#auditFilter').value;
   const rows = auditItems.filter(a => !f || (a.action || '').startsWith(f));
   $('#auditRows').innerHTML = rows.map(a => `<tr>
-      <td class="num whitespace-nowrap">${esc(new Date(a.ts).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</td>
-      <td>${esc(a.actor || '–')}</td>
-      <td><span class="act-tag">${esc(ACTION[a.action] || a.kind)}</span></td>
-      <td>${esc(a.msg)}</td></tr>`).join('') || '<tr><td colspan="4" class="text-mute">Nothing here yet.</td></tr>';
+      <td class="a-when num">${esc(new Date(a.ts).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</td>
+      <td class="a-who${a.actor ? '' : ' text-mute'}">${esc(a.actor || '–')}</td>
+      <td class="a-what"><span class="act-tag t-${TONE[a.action] || 'grey'}">${esc(ACTION[a.action] || a.kind)}</span></td>
+      <td class="a-msg">${esc(a.msg)}</td></tr>`).join('') || '<tr class="a-empty"><td colspan="4">Nothing here yet.</td></tr>';
+  $('#auditCount').textContent = rows.length ? `Showing ${rows.length} ${rows.length === 1 ? 'event' : 'events'}` : '';
   $('#auditMore').style.display = auditMore ? '' : 'none';
 }
 function auditCsv() {
@@ -1514,15 +1612,19 @@ async function duel() {
   const out = $('#duelOut');
   if (!b) { out.innerHTML = '<p class="text-mute">No bundle is waiting for pickup. Log a donation first.</p>'; return; }
   $('#duelGo').disabled = true;
-  out.innerHTML = `<p class="text-mute text-[.9375rem] mb-2">Both claim bundle #${b.id} (${b.qty} ${LABEL[b.type]} at ${esc(b.point)}) at the same moment…</p>
-    <div class="duel"><div class="duel-card" id="dA"><b>Asha</b><span>Pressing Claim</span></div><div class="duel-card" id="dB"><b>Ben</b><span>Pressing Claim</span></div></div>`;
+  out.innerHTML = `<p class="shint mb-2">Both claim bundle #${b.id} (${b.qty} ${LABEL[b.type]} at ${esc(b.point)}) at the same moment…</p>
+    <div class="duel"><div class="duel-card" id="dA"><div class="duel-h"><b>Asha</b><i data-lucide="loader"></i></div><span>Pressing Claim</span></div>
+      <div class="duel-card" id="dB"><div class="duel-h"><b>Ben</b><i data-lucide="loader"></i></div><span>Pressing Claim</span></div></div>`;
+  lucide.createIcons();
   const r = await api('POST', '/demo/race', { bundleId: b.id, names: ['Asha', 'Ben'] });
   $('#duelGo').disabled = false;
   if (!r) return;
   r.results.forEach((x, i) => {
     const card = $(i ? '#dB' : '#dA');
-    card.classList.add(x.outcome === 'won' ? 'won' : 'lost');
-    card.lastElementChild.textContent = x.outcome === 'won' ? 'Got it' : x.outcome === 'lost' ? `"${x.error}"` : x.error;
+    const won = x.outcome === 'won';
+    card.classList.add(won ? 'won' : 'lost');
+    card.querySelector('.duel-h').lastElementChild.outerHTML = `<i data-lucide="${won ? 'circle-check' : 'circle-x'}"></i>`;
+    card.lastElementChild.textContent = won ? 'Got it' : x.outcome === 'lost' ? `"${x.error}"` : x.error;
   });
   const ok = r.results.filter(x => x.outcome === 'won').length === 1 && r.holders === 1;
   out.insertAdjacentHTML('beforeend', `<div class="verdict ${ok ? 'ok' : 'bad'} mt-3"><i data-lucide="${ok ? 'circle-check' : 'circle-alert'}"></i><p>${ok
@@ -1694,9 +1796,14 @@ document.addEventListener('click', async e => {
   }
   else if (act === 'release') { const r = await api('POST', `/runs/${id}/release`, v); if (r) say('Bundle returned. Someone else can pick it up.'); }
   else if (act === 'need') await api('PUT', `/shelters/${id}/needs`, { type: el.dataset.type, qty: +el.dataset.to });
-  else if (act === 'reset' && confirm('Reset all demo data?')) { const r = await api('POST', '/reset'); if (r) say('Demo data reset.'); }
+  else if (act === 'reset-ask') { $('#resetConfirm').hidden = false; $('#resetAsk').hidden = true; $('#resetConfirm .btn-line').focus(); }
+  else if (act === 'reset-cancel') { $('#resetConfirm').hidden = true; $('#resetAsk').hidden = false; $('#resetAsk').focus(); }
+  else if (act === 'reset' && !$('#resetConfirm').hidden) {
+    $('#resetConfirm').hidden = true; $('#resetAsk').hidden = false;
+    const r = await api('POST', '/reset'); if (r) say('Demo data reset.');
+  }
   else if (act === 'open') {
-    if (el.dataset.dlg === 'dlgDemo') { lastRaceKey = null; syncRace(); }
+    if (el.dataset.dlg === 'dlgDemo') { lastRaceKey = null; syncRace(); $('#resetConfirm').hidden = true; $('#resetAsk').hidden = false; }
     if (el.dataset.dlg === 'dlgAudit') loadAudit(false);
     $('#' + el.dataset.dlg).showModal();
     const pm = $('#' + el.dataset.dlg).querySelector('[data-pickmap]');
