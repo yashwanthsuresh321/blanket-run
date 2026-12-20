@@ -1456,6 +1456,30 @@ function mapPanel(title, sub) {
     <div class="maplegend"><span><i class="lg-pick"></i>Pickups</span><span><i class="lg-shel"></i>Shelters</span><span><i class="lg-urg"></i>Urgent shelter</span><span><i class="lg-road"></i>On the road</span>${mine ? '<span><i class="lg-mine"></i>Your route</span>' : ''}</div>
     ${extra}<div id="mapSlot" class="${pinning ? 'is-pinning' : ''}"></div></section>`;
 }
+// Road routes from the free public OSRM server, kept per pickup/drop-off pair. Until a route arrives,
+// or if routing fails, the line is drawn straight; the map redraws itself once a route comes back.
+const ROUTES = (() => { try { return JSON.parse(sessionStorage.getItem('br-routes') || '{}'); } catch { return {}; } })();
+const routing = new Set();
+function roadRoute(a, b) {
+  const straight = [[a.lat, a.lon], [b.lat, b.lon]];
+  const key = [a.lat, a.lon, b.lat, b.lon].map(n => (+n).toFixed(5)).join(',');
+  if (Array.isArray(ROUTES[key])) return ROUTES[key];
+  if (ROUTES[key] === 'fail' || routing.has(key)) return straight;
+  routing.add(key);
+  const ctl = new AbortController(); setTimeout(() => ctl.abort(), 8000);
+  fetch(`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson`, { signal: ctl.signal })
+    .then(r => r.ok ? r.json() : Promise.reject(r.status))
+    .then(d => {
+      const c = d.routes && d.routes[0] && d.routes[0].geometry.coordinates;
+      if (!c || c.length < 2) throw new Error('no route');
+      ROUTES[key] = [straight[0], ...c.map(([lon, lat]) => [lat, lon]), straight[1]];
+      try { sessionStorage.setItem('br-routes', JSON.stringify(ROUTES)); } catch {}
+    })
+    .catch(() => { ROUTES[key] = 'fail'; setTimeout(() => { if (ROUTES[key] === 'fail') delete ROUTES[key]; }, 60000); })
+    .finally(() => { routing.delete(key); if (Array.isArray(ROUTES[key])) { if (role === 'volunteer') mapFitKey = null; syncMap(); } });
+  return straight;
+}
+
 function syncMap() {
   const slot = $('#mapSlot');
   if (!slot || !window.L) return;
@@ -1499,7 +1523,7 @@ function syncMap() {
     const a = pointAt(r.point), b = shelterAt(r.shelterId);
     if (!a || !b) continue;
     const isMe = mine && mine.id === r.id;
-    L.polyline([[a.lat, a.lon], [b.lat, b.lon]], { color: isMe ? '#F4A51C' : '#2F7A57', weight: isMe ? 6 : 3, dashArray: isMe ? null : '6 6' })
+    L.polyline(roadRoute(a, b), { color: isMe ? '#F4A51C' : '#2F7A57', weight: isMe ? 6 : 3, dashArray: isMe ? null : '6 6' })
       .bindPopup(`${esc(r.volunteer)}: ${r.qty} ${LABEL[r.type]}<br>${esc(r.point)} → ${esc(r.shelterName)} (${fmtKm(runKm(r))})`).addTo(mapLayer);
     if (isMe) {
       L.marker([a.lat, a.lon], { title: 'Pick up here' }).bindTooltip('Pick up: ' + esc(r.point), { permanent: true, direction: 'top', className: 'br-route-label' }).addTo(mapLayer);
@@ -1508,7 +1532,7 @@ function syncMap() {
   }
   // Fit to everything once, then to my route when I get one; after that leave the view to the person.
   const target = mine && pointAt(mine.point) && shelterAt(mine.shelterId)
-    ? [[pointAt(mine.point).lat, pointAt(mine.point).lon], [shelterAt(mine.shelterId).lat, shelterAt(mine.shelterId).lon]] : all;
+    ? roadRoute(pointAt(mine.point), shelterAt(mine.shelterId)) : all;
   const key = mine && target !== all ? 'run' + mine.id + ':' + mine.shelterId : 'all';
   if (target.length && key !== mapFitKey) { mapFitKey = key; map.fitBounds(target, { padding: [40, 40], maxZoom: 15 }); }
 }
