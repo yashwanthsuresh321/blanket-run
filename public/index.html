@@ -1366,7 +1366,7 @@ function adminView() {
         : `<button type="button" class="btn btn-night paction" data-act="coord" data-u="${esc(p.username)}" data-on="1">Make coordinator</button>`}
     </li>`).join('');
   const n = r => (people || []).filter(p => p.role === r).length;
-  return `<div class="dash-top"><div><h1 class="wide">People</h1><p>Choose who can coordinate the drive. Everyone who creates an account starts as a volunteer.</p></div></div>
+  return `<div class="dash-top"><div class="flex-1 min-w-0"><h1 class="dash-h1">People</h1><p class="text-mute max-w-2xl mt-1">Choose who can coordinate the drive. Everyone who creates an account starts as a volunteer.</p></div></div>
     <section class="panel mt-6"><div class="panel-head"><div class="ph-row"><h2><i data-lucide="users" class="ph-ico"></i>Accounts</h2>
       <span class="ph-count">${people ? `${n('admin')} admin${n('admin') === 1 ? '' : 's'}, ${n('coordinator')} coordinator${n('coordinator') === 1 ? '' : 's'}, ${n('volunteer')} volunteer${n('volunteer') === 1 ? '' : 's'}` : ''}</span></div>
       <p>A change takes effect the next time that person signs in, or within the hour.</p>
